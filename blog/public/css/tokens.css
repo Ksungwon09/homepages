@@ -1,0 +1,162 @@
+/* ==========================================================================
+   blog.igise.kro.kr — Miyoushe Editorial Tokens & 3 Reading Themes
+   Themes: default (Cotton Paper), warm (Book Ivory), dusk (Quiet Night)
+   ========================================================================== */
+
+:root {
+  --paper: #fcfdfe;
+  --paper-pure: #ffffff;
+  --paper-tint: #f4f9fd;
+  --paper-wash: #e8f4fd;
+  --code-bg: #f6f9fc;
+  --code-head: #edf4fa;
+
+  --ink: #16263e;
+  --ink-2: #445973;
+  --ink-3: #7a8fa8;
+  --rule: rgba(22, 38, 62, 0.11);
+  --rule-strong: rgba(22, 38, 62, 0.22);
+
+  --sky: #2591e6;
+  --sky-deep: #1672bf;
+  --sky-soft: #6dc4f8;
+  --sky-mist: rgba(37, 145, 230, 0.08);
+  --sun: #e5b73d;
+  --sun-wash: rgba(248, 217, 122, 0.42);
+  --meadow: #5e8f48;
+  --meadow-bg: #eff7eb;
+  --warn: #c28516;
+  --warn-bg: #fdf7e7;
+  --danger: #c64550;
+  --danger-bg: #fdf1f2;
+
+  --font-sans: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --font-serif: 'Gowun Batang', 'Noto Serif KR', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --prose-font: var(--font-sans);
+  --prose-size: 1.04rem;
+  --prose-leading: 1.88;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --ease-wave: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Warm Book Ivory Reading Theme */
+[data-theme='warm'] {
+  --paper: #faf7f0;
+  --paper-pure: #fffdf8;
+  --paper-tint: #f3ede1;
+  --paper-wash: #ebe2d0;
+  --code-bg: #f3eee3;
+  --code-head: #eae2d3;
+  --ink: #24211b;
+  --ink-2: #524b3f;
+  --ink-3: #83796a;
+  --rule: rgba(36, 33, 27, 0.12);
+  --rule-strong: rgba(36, 33, 27, 0.24);
+  --sky: #1e7ec9;
+  --sky-deep: #145e99;
+}
+
+/* Quiet Dusk Night Reading Theme (deep marine slate — never neon purple!) */
+[data-theme='dusk'] {
+  --paper: #111926;
+  --paper-pure: #172233;
+  --paper-tint: #1b283c;
+  --paper-wash: #22344d;
+  --code-bg: #0d1420;
+  --code-head: #162132;
+  --ink: #e7eef7;
+  --ink-2: #b4c3d6;
+  --ink-3: #7f94ae;
+  --rule: rgba(231, 238, 247, 0.11);
+  --rule-strong: rgba(231, 238, 247, 0.22);
+  --sky: #65bbf5;
+  --sky-deep: #87cdf8;
+  --sky-soft: #3a96db;
+  --sky-mist: rgba(101, 187, 245, 0.14);
+  --sun-wash: rgba(229, 183, 61, 0.28);
+  --meadow: #8bc272;
+  --meadow-bg: rgba(108, 156, 85, 0.16);
+  --warn: #ebb64e;
+  --warn-bg: rgba(229, 183, 61, 0.14);
+  --danger: #eb7a84;
+  --danger-bg: rgba(204, 75, 85, 0.16);
+}
+
+[data-font='serif'] {
+  --prose-font: var(--font-serif);
+}
+
+[data-size='sm'] {
+  --prose-size: 0.95rem;
+}
+
+[data-size='lg'] {
+  --prose-size: 1.15rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.68;
+  background-color: var(--paper);
+  color: var(--ink);
+  overflow-x: clip;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+
+.paper-grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0.026;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
+}

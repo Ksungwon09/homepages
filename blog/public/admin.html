@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>블로그 스튜디오 — blog.igise.kro.kr</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/prose.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body class="studio-body">
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Auth Gate -->
+  <section id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <img src="/assets/bunny-kite.webp" alt="" class="auth-card__img" aria-hidden="true" />
+      <p class="auth-card__eyebrow">BLOG.IGISE.KRO.KR · STUDIO</p>
+      <h1 id="authTitle" class="auth-card__title">블로그 관리자 인증</h1>
+      <p id="authDesc" class="auth-card__desc">글 작성, 서식 편집, 댓글 관리와 블로그 설정을 제어합니다.</p>
+
+      <form id="setupForm" class="hidden" autocomplete="off">
+        <div class="field" style="margin-bottom: 0.85rem;">
+          <label for="setupPassword">새 블로그 관리자 비밀번호 (8자 이상)</label>
+          <input id="setupPassword" class="input" type="password" minlength="8" maxlength="128" required />
+        </div>
+        <div class="field" style="margin-bottom: 1.1rem;">
+          <label for="setupPasswordConfirm">비밀번호 확인</label>
+          <input id="setupPasswordConfirm" class="input" type="password" minlength="8" maxlength="128" required />
+        </div>
+        <button type="submit" class="btn btn--primary" style="width: 100%;">비밀번호 설정 후 스튜디오 열기</button>
+        <p id="setupError" class="form-error" role="alert"></p>
+      </form>
+
+      <form id="loginForm" class="hidden" autocomplete="off">
+        <div class="field" style="margin-bottom: 1.1rem;">
+          <label for="loginPassword">관리자 비밀번호</label>
+          <input id="loginPassword" class="input" type="password" required />
+        </div>
+        <button type="submit" class="btn btn--primary" style="width: 100%;">로그인</button>
+        <p id="loginError" class="form-error" role="alert"></p>
+      </form>
+
+      <div style="margin-top: 1.1rem; text-align: center;">
+        <a href="/" class="btn btn--ghost btn--sm">← 블로그로 돌아가기</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Studio App -->
+  <div id="studioApp" class="hidden">
+    <header class="studio-header">
+      <div class="studio-container studio-header__inner">
+        <div style="display: flex; align-items: center; gap: 1.25rem;">
+          <div class="studio-brand">
+            <span id="studioBlogTitle">i_gise의 기록장</span>
+            <span class="studio-badge">STUDIO</span>
+          </div>
+          <nav class="studio-tabs" role="tablist">
+            <button type="button" class="studio-tab is-active" data-tab="posts">글 목록</button>
+            <button type="button" class="studio-tab" data-tab="editor">글쓰기 스튜디오</button>
+            <button type="button" class="studio-tab" data-tab="settings">댓글 · 설정</button>
+          </nav>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.55rem;">
+          <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">블로그 보기 ↗</a>
+          <button id="logoutBtn" type="button" class="btn btn--ghost btn--sm">로그아웃</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="studio-container studio-main">
+      <!-- TAB 1: Posts List -->
+      <section id="panel-posts" class="studio-panel is-active">
+        <div class="panel-top">
+          <h2>발행된 글과 초안</h2>
+          <button id="newPostBtn" type="button" class="btn btn--sky">+ 새 글 작성</button>
+        </div>
+        <div class="surface">
+          <div id="adminPostsList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Split-Pane Rich Markdown+ Studio -->
+      <section id="panel-editor" class="studio-panel">
+        <div class="panel-top">
+          <h2 id="editorHeading">새 글 작성</h2>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+            <div style="display: inline-flex; gap: 0.25rem;">
+              <button type="button" class="btn btn--ghost btn--sm" data-view-mode="split">분할</button>
+              <button type="button" class="btn btn--ghost btn--sm" data-view-mode="edit">편집</button>
+              <button type="button" class="btn btn--ghost btn--sm" data-view-mode="preview">미리보기</button>
+            </div>
+            <button id="savePostBtn" type="button" class="btn btn--primary">저장 · 발행 (Ctrl+S)</button>
+          </div>
+        </div>
+
+        <div class="surface" style="margin-bottom: 1rem;">
+          <input type="hidden" id="editPostId" value="" />
+          <div class="editor-meta-grid">
+            <div class="field col-2">
+              <label for="editTitle">제목</label>
+              <input id="editTitle" class="input" type="text" maxlength="220" placeholder="글 제목을 입력하세요" />
+            </div>
+            <div class="field col-2">
+              <label for="editSubtitle">부제목 (선택)</label>
+              <input id="editSubtitle" class="input" type="text" maxlength="320" placeholder="글 아래에 표시될 짧은 설명" />
+            </div>
+            <div class="field">
+              <label for="editSlug">URL 슬러그 (비우면 자동 생성)</label>
+              <input id="editSlug" class="input" type="text" maxlength="140" placeholder="my-awesome-note" />
+            </div>
+            <div class="field">
+              <label for="editCategory">카테고리</label>
+              <input id="editCategory" class="input" type="text" maxlength="60" placeholder="노트, 수학, AI, 인프라..." />
+            </div>
+            <div class="field">
+              <label for="editTags">태그 (쉼표로 구분)</label>
+              <input id="editTags" class="input" type="text" maxlength="320" placeholder="Lean, PyTorch, Docker" />
+            </div>
+            <div class="field">
+              <label for="editStatus">공개 상태</label>
+              <select id="editStatus" class="select">
+                <option value="published">공개 발행 (Published)</option>
+                <option value="draft">초안 비공개 (Draft)</option>
+                <option value="unlisted">링크 공유 전용 (Unlisted)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="editSeriesName">연재 시리즈명 (선택)</label>
+              <input id="editSeriesName" class="input" type="text" maxlength="120" placeholder="예: 블로그 만들기" />
+            </div>
+            <div class="field">
+              <label for="editSeriesOrder">시리즈 순서</label>
+              <input id="editSeriesOrder" class="input" type="number" min="0" value="0" />
+            </div>
+            <div class="field col-2">
+              <label for="editCoverUrl">커버 이미지 URL (선택 · 아래 버튼으로 업로드 가능)</label>
+              <div style="display: flex; gap: 0.45rem;">
+                <input id="editCoverUrl" class="input" type="text" maxlength="320" placeholder="/uploads/... 또는 https://..." />
+                <button id="uploadCoverBtn" type="button" class="btn btn--ghost btn--sm" style="white-space: nowrap;">커버 업로드</button>
+                <input id="coverFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" />
+              </div>
+            </div>
+            <div class="field col-2">
+              <label for="editExcerpt">요약문 (비우면 본문 앞부분 자동 추출)</label>
+              <input id="editExcerpt" class="input" type="text" maxlength="480" placeholder="목록 및 공유 카드에 노출될 요약" />
+            </div>
+            <div class="field" style="justify-content: flex-end;">
+              <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                <input id="editPinned" type="checkbox" />
+                <span>상단 고정 (Pinned)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rich Formatting Toolbar -->
+        <div id="editorToolbar" class="toolbar" role="toolbar" aria-label="서식 삽입 도구">
+          <button type="button" class="tool-btn" data-insert="h2">H2</button>
+          <button type="button" class="tool-btn" data-insert="h3">H3</button>
+          <button type="button" class="tool-btn" data-insert="bold"><strong>B</strong></button>
+          <button type="button" class="tool-btn" data-insert="italic"><em>I</em></button>
+          <button type="button" class="tool-btn" data-insert="mark">==형광펜==</button>
+          <button type="button" class="tool-btn" data-insert="kbd">[[Kbd]]</button>
+          <span class="tool-sep"></span>
+          <button type="button" class="tool-btn" data-insert="code">코드 블록</button>
+          <button type="button" class="tool-btn" data-insert="math">수식 $$</button>
+          <button type="button" class="tool-btn" data-insert="theorem">정리</button>
+          <button type="button" class="tool-btn" data-insert="proof">증명</button>
+          <button type="button" class="tool-btn" data-insert="mermaid">Mermaid</button>
+          <span class="tool-sep"></span>
+          <button type="button" class="tool-btn" data-insert="callout">콜아웃</button>
+          <button type="button" class="tool-btn" data-insert="tabs">멀티 탭</button>
+          <button type="button" class="tool-btn" data-insert="details">접기</button>
+          <button type="button" class="tool-btn" data-insert="table">표</button>
+          <button type="button" class="tool-btn" data-insert="card">링크 카드</button>
+          <button type="button" class="tool-btn" data-insert="youtube">YouTube</button>
+          <button type="button" class="tool-btn" data-insert="footnote">각주</button>
+          <span class="tool-sep"></span>
+          <button id="uploadInlineImgBtn" type="button" class="tool-btn" style="color: var(--sky-deep); font-weight: 600;">+ 이미지 업로드</button>
+          <input id="inlineFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" />
+        </div>
+
+        <div id="splitWorkspace" class="split-workspace" data-mode="split">
+          <div class="editor-pane">
+            <textarea
+              id="editContent"
+              class="editor-textarea"
+              placeholder="Markdown + KaTeX + Mermaid + 콜아웃 + 멀티 탭으로 자유롭게 작성하세요.&#10;이미지를 에디터에 드래그하거나 Ctrl+V로 붙여넣으면 자동 업로드됩니다."
+            ></textarea>
+          </div>
+          <div class="preview-pane">
+            <div id="livePreview" class="prose"></div>
+          </div>
+        </div>
+
+        <div class="editor-statusbar">
+          <span id="editorStats">0자 · 약 1분 읽기</span>
+          <span id="autosaveHint">드래그 앤 드롭 또는 Ctrl+V로 이미지 업로드 지원</span>
+        </div>
+      </section>
+
+      <!-- TAB 3: Comments Moderation & Blog Settings -->
+      <section id="panel-settings" class="studio-panel">
+        <div class="surface">
+          <div class="panel-top">
+            <h2>블로그 기본 설정</h2>
+          </div>
+          <form id="settingsForm">
+            <div class="settings-grid">
+              <div class="field">
+                <label for="setBlogTitle">블로그 이름</label>
+                <input id="setBlogTitle" class="input" type="text" maxlength="120" required />
+              </div>
+              <div class="field">
+                <label for="setAuthorName">작성자 이름</label>
+                <input id="setAuthorName" class="input" type="text" maxlength="80" required />
+              </div>
+              <div class="field col-2">
+                <label for="setBlogSubtitle">블로그 부제</label>
+                <input id="setBlogSubtitle" class="input" type="text" maxlength="300" />
+              </div>
+              <div class="field col-2">
+                <label for="setAuthorBio">사이드바 작성자 소개</label>
+                <input id="setAuthorBio" class="input" type="text" maxlength="320" />
+              </div>
+              <div class="field">
+                <label for="setHomeUrl">메인 홈페이지 URL</label>
+                <input id="setHomeUrl" class="input" type="url" maxlength="200" />
+              </div>
+              <div class="field" style="justify-content: flex-end;">
+                <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                  <input id="setCommentsEnabled" type="checkbox" checked />
+                  <span>방문자 댓글 허용</span>
+                </label>
+              </div>
+            </div>
+            <div style="margin-top: 1.1rem; text-align: right;">
+              <button type="submit" class="btn btn--primary">설정 저장</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="surface">
+          <div class="panel-top">
+            <h2>최근 댓글 관리</h2>
+          </div>
+          <div id="adminCommentsList"></div>
+        </div>
+
+        <div class="surface" style="max-width: 500px;">
+          <div class="panel-top">
+            <h2>관리자 비밀번호 변경</h2>
+          </div>
+          <form id="passwordForm" autocomplete="off">
+            <div class="field" style="margin-bottom: 0.8rem;">
+              <label for="curPw">현재 비밀번호</label>
+              <input id="curPw" class="input" type="password" required />
+            </div>
+            <div class="field" style="margin-bottom: 0.8rem;">
+              <label for="newPw">새 비밀번호 (8자 이상)</label>
+              <input id="newPw" class="input" type="password" minlength="8" maxlength="128" required />
+            </div>
+            <div class="field" style="margin-bottom: 1rem;">
+              <label for="newPwConfirm">새 비밀번호 확인</label>
+              <input id="newPwConfirm" class="input" type="password" minlength="8" maxlength="128" required />
+            </div>
+            <button type="submit" class="btn btn--primary">비밀번호 변경</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked@14.1.3/marked.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.2/dist/purify.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.0/dist/mermaid.min.js" defer></script>
+  <script src="/js/renderer.js" defer></script>
+  <script src="/js/admin.js" defer></script>
+</body>
+</html>

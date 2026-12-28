@@ -1,0 +1,21 @@
+version: '2.4'
+
+services:
+  blog:
+    container_name: blog
+    image: blog:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3006:3000"
+    volumes:
+      - /mnt/data/blog-uploads:/app/uploads
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

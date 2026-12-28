@@ -1,5 +1,10 @@
 node_modules/
+blog/node_modules/
 .env
 .env.local
+blog/.env
+blog/.env.local
+blog/uploads/*
+!blog/uploads/.gitkeep
 *.log
 .DS_Store

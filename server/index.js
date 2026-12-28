@@ -47,7 +47,7 @@ async function start() {
   app.use(
     express.static(PUBLIC_DIR, {
       extensions: ['html'],
-      maxAge: '5m',
+      maxAge: 0,
       index: 'index.html',
     })
   );

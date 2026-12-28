@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>i_gise의 기록장 — blog.igise.kro.kr</title>
+  <meta name="description" content="수학, 인공지능, 그리고 직접 만들고 운영하는 도구들에 대한 긴 호흡의 노트 — blog.igise.kro.kr" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="alternate" type="application/rss+xml" title="RSS Feed" href="/rss.xml" />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap" />
+
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/blog.css" />
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+  <div class="sky-wash" aria-hidden="true"></div>
+
+  <div class="blog-shell">
+    <header class="blog-header">
+      <div class="container blog-header__inner">
+        <a href="/" class="blog-brand">
+          <span id="headerTitle">i_gise의 기록장</span>
+          <span class="blog-brand__sub">blog.igise.kro.kr</span>
+        </a>
+
+        <nav class="blog-nav" aria-label="블로그 탐색">
+          <button id="openSearchBtn" type="button" class="search-trigger" aria-label="글 검색">
+            <span>검색</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <a id="homeBackLink" href="https://igise.kro.kr" class="nav-ghost">홈페이지 ↗</a>
+          <a href="/rss.xml" class="nav-ghost">RSS</a>
+          <div class="theme-pill" role="group" aria-label="테마 선택">
+            <button type="button" data-set-theme="default" class="is-active">순백</button>
+            <button type="button" data-set-theme="warm">미색</button>
+            <button type="button" data-set-theme="dusk">야간</button>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <section class="blog-masthead">
+      <div class="container masthead-grid">
+        <div>
+          <p class="masthead-eyebrow">SKYWARD NOTES · BLOG.IGISE.KRO.KR</p>
+          <h1 id="mastheadTitle" class="masthead-title">i_gise의 기록장</h1>
+          <p id="mastheadSubtitle" class="masthead-sub">
+            수학, 인공지능, 그리고 직접 만들고 운영하는 도구들에 대한 긴 호흡의 노트
+          </p>
+        </div>
+        <img
+          src="/assets/bunny-kite.webp"
+          alt="연을 띄우는 하얀 토끼 마스코트 삽화"
+          class="masthead-vignette"
+          width="467"
+          height="539"
+        />
+      </div>
+    </section>
+
+    <main class="container home-layout">
+      <section aria-label="글 목록">
+        <div class="filter-bar">
+          <div id="categoryTabs" class="category-tabs"></div>
+        </div>
+
+        <div id="activeFilterBanner" class="active-filter-banner" style="display: none;">
+          <span id="activeFilterText"></span>
+          <button id="clearFilterBtn" type="button">필터 초기화</button>
+        </div>
+
+        <div id="postList" class="post-list"></div>
+      </section>
+
+      <aside class="home-sidebar" aria-label="블로그 색인">
+        <div class="author-note">
+          <div id="authorName" class="author-note__name">i_gise</div>
+          <div id="authorBio">호기심을 코드와 글로 옮겨 적는 개발자.</div>
+        </div>
+
+        <div id="seriesBlock" style="display: none;">
+          <h2 class="side-block__title">Series · 연재</h2>
+          <div id="seriesList" class="series-list"></div>
+        </div>
+
+        <div id="tagBlock" style="display: none;">
+          <h2 class="side-block__title">Tags · 태그</h2>
+          <div id="tagCloud" class="tag-cloud"></div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="blog-footer">
+      <div class="container blog-footer__inner">
+        <span id="footerCopy">© 2026 i_gise · blog.igise.kro.kr</span>
+        <div style="display: flex; gap: 1.1rem;">
+          <a id="footerHomeLink" href="https://igise.kro.kr">igise.kro.kr</a>
+          <a href="/rss.xml">RSS Feed</a>
+          <a href="/sitemap.xml">Sitemap</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ⌘K Command Search Modal -->
+  <div id="cmdBackdrop" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="블로그 검색">
+    <div class="cmd-dialog">
+      <div class="cmd-input-wrap">
+        <input id="cmdInput" class="cmd-input" type="search" placeholder="제목, 본문, 태그로 빠르게 검색하세요…" autocomplete="off" />
+        <button id="cmdCloseBtn" type="button" class="nav-ghost">ESC</button>
+      </div>
+      <div id="cmdResults" class="cmd-results"></div>
+    </div>
+  </div>
+
+  <script src="/js/home.js" defer></script>
+</body>
+</html>

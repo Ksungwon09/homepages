@@ -78,47 +78,92 @@
   }
 
   /* ========================================================================
-     Wave Entry Curtain Controller (파도 느낌 오프닝 연출)
+     Wave Entry Curtain Controller (파도 느낌 오프닝 연출 — 여유롭고 안정적인 재생/다시보기)
      ======================================================================== */
+  const waveTimers = [];
+  let waveRunId = 0;
+
+  function clearWaveTimers() {
+    while (waveTimers.length > 0) {
+      clearTimeout(waveTimers.pop());
+    }
+  }
+
+  function scheduleWave(runId, fn, ms) {
+    const id = setTimeout(() => {
+      if (runId !== waveRunId) return;
+      fn();
+    }, ms);
+    waveTimers.push(id);
+  }
+
   function revealHeroNow() {
-    els.body.classList.remove('js-wave-pending');
+    els.body.classList.remove('js-wave-instant', 'js-wave-pending');
     els.body.classList.add('js-wave-ready');
   }
 
   function skipWaveIntro() {
-    clearTimeout(state.waveTimer);
-    clearTimeout(state.waveCleanupTimer);
+    waveRunId += 1;
+    clearWaveTimers();
     if (els.waveIntro) {
+      els.waveIntro.classList.remove('is-instant', 'is-washing-in');
       els.waveIntro.classList.add('is-receding', 'is-hidden');
     }
     revealHeroNow();
   }
 
-  function playWaveIntro({ instantReset = false } = {}) {
+  function startWaveEbb(runId, holdMs) {
+    scheduleWave(runId, () => {
+      els.waveIntro.classList.remove('is-washing-in');
+      els.waveIntro.classList.add('is-receding');
+      // Surface hero gently as the cerulean wave crest glides past the upper hero
+      scheduleWave(runId, revealHeroNow, 560);
+      scheduleWave(runId, () => {
+        els.waveIntro.classList.add('is-hidden');
+      }, 2680);
+    }, holdMs);
+  }
+
+  function playWaveIntro({ replay = false } = {}) {
     if (prefersReducedMotion || !els.waveIntro) {
       skipWaveIntro();
       return;
     }
 
-    clearTimeout(state.waveTimer);
-    clearTimeout(state.waveCleanupTimer);
+    waveRunId += 1;
+    const runId = waveRunId;
+    clearWaveTimers();
 
-    if (instantReset) {
-      els.body.classList.remove('js-wave-ready');
-      els.body.classList.add('js-wave-pending');
-      els.waveIntro.classList.remove('is-hidden', 'is-receding');
-      // Force reflow so transition always replays cleanly
+    if (replay) {
+      // Phase 1: Position wave curtain cleanly off-screen at bottom with zero transition
+      els.waveIntro.classList.add('is-instant', 'is-receding');
+      els.waveIntro.classList.remove('is-hidden', 'is-washing-in');
       void els.waveIntro.offsetWidth;
+
+      // Phase 2: Surge wave smoothly UPWARD to cover the screen
+      requestAnimationFrame(() => {
+        if (runId !== waveRunId) return;
+        els.waveIntro.classList.remove('is-instant', 'is-receding');
+        els.waveIntro.classList.add('is-washing-in');
+
+        // Phase 3: Once covered, silently reset hero behind the curtain & scroll to top
+        scheduleWave(runId, () => {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+          els.body.classList.add('js-wave-instant', 'js-wave-pending');
+          els.body.classList.remove('js-wave-ready');
+          void els.body.offsetWidth;
+          els.body.classList.remove('js-wave-instant');
+
+          // Phase 4: Hold serenely, then ebb smoothly back out
+          startWaveEbb(runId, 520);
+        }, 980);
+      });
+      return;
     }
 
-    state.waveTimer = setTimeout(() => {
-      els.waveIntro.classList.add('is-receding');
-      // Hero elements rise smoothly right as the wave crest sweeps past
-      setTimeout(revealHeroNow, 210);
-      state.waveCleanupTimer = setTimeout(() => {
-        els.waveIntro.classList.add('is-hidden');
-      }, 1260);
-    }, 180);
+    // Initial arrival: serene brief breath, then unhurried recede
+    els.waveIntro.classList.remove('is-hidden', 'is-receding', 'is-washing-in', 'is-instant');
+    startWaveEbb(runId, 680);
   }
 
   /* ========================================================================
@@ -328,8 +373,7 @@
     els.waveIntro?.addEventListener('click', skipWaveIntro);
 
     els.replayWaveBtn?.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      playWaveIntro({ instantReset: true });
+      playWaveIntro({ replay: true });
     });
 
     els.backToTopBtn?.addEventListener('click', () => {

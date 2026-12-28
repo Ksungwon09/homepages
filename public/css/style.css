@@ -17,7 +17,7 @@
 }
 
 /* ==========================================================================
-   Wave Entry Curtain (파도 느낌 진입 애니메이션)
+   Wave Entry Curtain (파도 느낌 진입 애니메이션 — 잔잔하고 여유로운 템포)
    ========================================================================== */
 .wave-intro {
   position: fixed;
@@ -31,7 +31,7 @@
   cursor: pointer;
   visibility: visible;
   opacity: 1;
-  transition: opacity 0.25s ease, visibility 0.25s ease;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
 }
 
 .wave-intro.is-hidden {
@@ -42,36 +42,77 @@
 
 .wave-curtain {
   position: absolute;
-  left: -8%;
-  right: -8%;
+  left: -10%;
+  right: -10%;
   top: -18vh;
-  bottom: -10vh;
+  bottom: -12vh;
   will-change: transform;
   transform: translate3d(0, 0, 0);
 }
 
 .wave-curtain--back {
-  transition: transform 1.22s var(--ease-wave);
+  transition: transform 2.6s cubic-bezier(0.22, 0.86, 0.3, 1);
 }
 
 .wave-curtain--front {
-  transition: transform 1.04s var(--ease-wave);
+  transition: transform 2.15s cubic-bezier(0.24, 0.88, 0.32, 1);
+}
+
+.wave-intro.is-washing-in .wave-curtain--back {
+  transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wave-intro.is-washing-in .wave-curtain--front {
+  transition: transform 0.92s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wave-intro.is-instant,
+.wave-intro.is-instant .wave-curtain,
+.wave-intro.is-instant .wave-intro__mark {
+  transition: none !important;
 }
 
 .wave-curtain__crest {
   display: block;
-  width: 100%;
-  height: clamp(72px, 12vh, 130px);
+  width: 112%;
+  margin-left: -6%;
+  height: clamp(82px, 13vh, 142px);
   margin-bottom: -1px;
+}
+
+.wave-curtain--back .wave-curtain__crest {
+  animation: waveCrestBack 5.2s ease-in-out infinite alternate;
+}
+
+.wave-curtain--front .wave-curtain__crest {
+  animation: waveCrestFront 4.1s ease-in-out infinite alternate;
+}
+
+@keyframes waveCrestFront {
+  from {
+    transform: translate3d(-2.5%, 0, 0);
+  }
+  to {
+    transform: translate3d(2.5%, 0, 0);
+  }
+}
+
+@keyframes waveCrestBack {
+  from {
+    transform: translate3d(2.2%, 0, 0);
+  }
+  to {
+    transform: translate3d(-2.2%, 0, 0);
+  }
 }
 
 .wave-curtain__body {
   width: 100%;
-  height: calc(100% + 16vh);
+  height: calc(100% + 22vh);
 }
 
 .wave-curtain--back .wave-curtain__body {
-  background: linear-gradient(180deg, rgba(138, 210, 252, 0.72) 0%, rgba(196, 234, 255, 0.88) 45%, #eaf6ff 100%);
+  background: linear-gradient(180deg, rgba(138, 210, 252, 0.76) 0%, rgba(196, 234, 255, 0.9) 46%, #eaf6ff 100%);
 }
 
 .wave-curtain--front .wave-curtain__body {
@@ -87,7 +128,9 @@
   gap: 0.55rem;
   color: #ffffff;
   text-align: center;
-  transition: opacity 0.42s var(--ease-wave), transform 0.65s var(--ease-wave);
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.85s var(--ease-wave), transform 1.1s var(--ease-wave);
   text-shadow: 0 2px 18px rgba(22, 114, 191, 0.22);
 }
 
@@ -106,22 +149,22 @@
   opacity: 0.84;
 }
 
-/* Recede state: gentle sky-tide rolls downward off the paper */
+/* Recede state: calm cerulean tide rolls unhurriedly downward off the paper */
 .wave-intro.is-receding {
   pointer-events: none;
 }
 
 .wave-intro.is-receding .wave-curtain--front {
-  transform: translate3d(3.5%, 118%, 0);
+  transform: translate3d(4.5%, 124%, 0);
 }
 
 .wave-intro.is-receding .wave-curtain--back {
-  transform: translate3d(-4%, 116%, 0);
+  transform: translate3d(-4.5%, 122%, 0);
 }
 
 .wave-intro.is-receding .wave-intro__mark {
   opacity: 0;
-  transform: translate3d(0, 18px, 0);
+  transform: translate3d(0, 26px, 0);
 }
 
 /* ==========================================================================
@@ -482,26 +525,32 @@
 }
 
 /* Wave-staggered entry reveal states */
+.js-wave-instant .hero-stagger,
+.js-wave-instant .hero__title-inner,
+.js-wave-instant .hero__art-frame {
+  transition: none !important;
+}
+
 .js-wave-pending .hero-stagger {
   opacity: 0;
-  transform: translate3d(0, 26px, 0);
+  transform: translate3d(0, 28px, 0);
 }
 
 .js-wave-pending .hero__title-inner {
-  transform: translate3d(0, 108%, 0);
+  transform: translate3d(0, 110%, 0);
 }
 
 .js-wave-pending .hero__art-frame {
   opacity: 0;
-  transform: translate3d(0, 32px, 0) scale(0.97);
+  transform: translate3d(0, 36px, 0) scale(0.97);
 }
 
 .hero-stagger,
 .hero__title-inner,
 .hero__art-frame {
   transition:
-    opacity 0.85s var(--ease-wave),
-    transform 0.95s var(--ease-wave);
+    opacity 1.15s var(--ease-wave),
+    transform 1.32s var(--ease-wave);
 }
 
 .js-wave-ready .hero-stagger,
