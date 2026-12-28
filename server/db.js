@@ -311,6 +311,7 @@ function createMysqlStore() {
     password: process.env.MYSQL_PASSWORD || '',
     database: process.env.MYSQL_DATABASE || 'homepages',
     charset: 'utf8mb4',
+    allowPublicKeyRetrieval: true,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
