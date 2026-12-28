@@ -997,4 +997,18 @@ body.studio-body {
   .preview-modal__body {
     padding: 1rem;
   }
+
+  .hide-xs {
+    display: none !important;
+  }
 }
+
+.dirty-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--warn);
+  background: var(--warn-bg);
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+}
+

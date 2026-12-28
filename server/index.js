@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { createStore } = require('./db');
@@ -7,6 +8,31 @@ const { createRoutes } = require('./routes');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const INDEX_TEMPLATE = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+
+function escapeAttr(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function renderHomepageHtml(profile) {
+  const name = profile?.display_name || 'i_gise';
+  const domain = profile?.domain_label || 'igise.kro.kr';
+  const title = `${name} — ${domain}`;
+  const desc =
+    profile?.hero_subtitle ||
+    'i_gise의 개인 홈페이지 — AI, 형식 수학, 그리고 직접 만들고 운영하는 웹 도구 기록장 (igise.kro.kr)';
+  const url = `https://${domain.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}/`;
+  const image = `${url}assets/hero-sky.webp`;
+
+  return INDEX_TEMPLATE.replaceAll('__OG_TITLE__', escapeAttr(title))
+    .replaceAll('__OG_DESC__', escapeAttr(desc))
+    .replaceAll('__OG_URL__', escapeAttr(url))
+    .replaceAll('__OG_IMAGE__', escapeAttr(image));
+}
 
 async function start() {
   const store = createStore();
@@ -35,6 +61,17 @@ async function start() {
     res.sendFile(path.join(PUBLIC_DIR, 'admin.html'));
   });
 
+  // Homepage SSR OG meta injection
+  app.get(['/', '/index.html'], async (req, res, next) => {
+    try {
+      const profile = await store.getProfile();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('html').send(renderHomepageHtml(profile));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Static assets
   app.use(
     '/assets',
@@ -48,7 +85,7 @@ async function start() {
     express.static(PUBLIC_DIR, {
       extensions: ['html'],
       maxAge: 0,
-      index: 'index.html',
+      index: false,
     })
   );
 
@@ -58,8 +95,14 @@ async function start() {
   });
 
   // Fallback to homepage for unknown page routes
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+  app.get('*', async (req, res, next) => {
+    try {
+      const profile = await store.getProfile();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('html').send(renderHomepageHtml(profile));
+    } catch (err) {
+      next(err);
+    }
   });
 
   // Global error handler

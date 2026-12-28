@@ -3,9 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>i_gise — igise.kro.kr</title>
-  <meta name="description" content="i_gise의 개인 홈페이지 — AI, 형식 수학, 그리고 직접 만들고 운영하는 웹 도구 기록장 (igise.kro.kr)" />
+  <title>__OG_TITLE__</title>
+  <meta name="description" content="__OG_DESC__" />
   <meta name="theme-color" content="#fcfdfe" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="__OG_TITLE__" />
+  <meta property="og:description" content="__OG_DESC__" />
+  <meta property="og:url" content="__OG_URL__" />
+  <meta property="og:image" content="__OG_IMAGE__" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="__OG_TITLE__" />
+  <meta name="twitter:description" content="__OG_DESC__" />
+  <meta name="twitter:image" content="__OG_IMAGE__" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
 
   <!-- Curated Editorial Korean & Mono Fonts -->
@@ -19,6 +28,7 @@
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body class="js-wave-pending">
+  <a href="#top" class="skip-link">본문 바로가기</a>
   <div class="paper-grain" aria-hidden="true"></div>
   <div class="sky-wash" aria-hidden="true"></div>
 
@@ -200,22 +210,50 @@
             </div>
           </div>
 
-          <div id="worksList" class="works-list reveal" style="transition-delay: 0.08s;"></div>
+          <div id="worksList" class="works-list reveal" style="transition-delay: 0.08s;">
+            <div class="skeleton-row" aria-hidden="true"><span></span><span></span></div>
+            <div class="skeleton-row" aria-hidden="true"><span></span><span></span></div>
+            <div class="skeleton-row" aria-hidden="true"><span></span><span></span></div>
+          </div>
         </div>
       </section>
 
-      <!-- 03 / Contact & Links -->
+      <!-- 03 / Recent Blog Writing (auto-populated from blog.igise.kro.kr, toggleable in /admin) -->
+      <section id="writing" class="section section--tint" style="display: none;" aria-labelledby="writingSectionTitle">
+        <div class="container editorial-spread">
+          <aside class="section-aside reveal">
+            <div class="section-index">03 / WRITING</div>
+            <h2 id="writingSectionTitle" class="section-title">최근 블로그 글</h2>
+            <p class="section-caption">
+              blog.igise.kro.kr에 기록한 가장 최근 글들을 모았습니다.
+            </p>
+            <div style="margin-top: 1.4rem;">
+              <a href="https://blog.igise.kro.kr" class="link-editorial">
+                <span>블로그에서 모든 글 보기</span>
+                <span class="arrow" aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </aside>
+
+          <div id="recentPostsList" class="writing-list reveal" style="transition-delay: 0.08s;"></div>
+        </div>
+      </section>
+
+      <!-- 03/04 / Contact & Links -->
       <section id="contact" class="section section--tint" aria-labelledby="contactSectionTitle">
         <div class="container editorial-spread">
           <aside class="section-aside reveal">
-            <div class="section-index">03 / CONTACT</div>
+            <div id="contactSectionIndex" class="section-index">03 / CONTACT</div>
             <h2 id="contactSectionTitle" class="section-title">연락과 링크</h2>
             <p id="footerNote" class="section-caption">
               바람 부는 날의 연처럼, 가볍지만 선명하게 남는 작업을 이어갑니다.
             </p>
           </aside>
 
-          <div id="contactList" class="contact-list reveal" style="transition-delay: 0.08s;"></div>
+          <div id="contactList" class="contact-list reveal" style="transition-delay: 0.08s;">
+            <div class="skeleton-row" aria-hidden="true"><span></span><span></span></div>
+            <div class="skeleton-row" aria-hidden="true"><span></span><span></span></div>
+          </div>
         </div>
       </section>
     </main>

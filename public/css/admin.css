@@ -705,4 +705,15 @@ body.admin-body {
   .modal-dialog {
     padding: 1.15rem;
   }
+
+  .admin-header__inner {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .hide-xs {
+    display: none !important;
+  }
 }

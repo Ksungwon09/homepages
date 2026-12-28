@@ -10,6 +10,7 @@
     tags: [],
     seriesList: [],
     searchTimer: null,
+    cmdIdx: -1,
   };
 
   const els = {
@@ -61,6 +62,17 @@
     });
   }
 
+  function syncUrlFromState() {
+    const params = new URLSearchParams();
+    if (state.category) params.set('category', state.category);
+    if (state.tag) params.set('tag', state.tag);
+    if (state.series) params.set('series', state.series);
+    if (state.q) params.set('q', state.q);
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', nextUrl);
+  }
+
   function renderCategories() {
     const items = [
       `<button type="button" class="cat-btn ${!state.category ? 'is-active' : ''}" data-cat="">전체</button>`,
@@ -91,7 +103,9 @@
       els.tagCloud.innerHTML = state.tags
         .map(
           (t) =>
-            `<button type="button" class="tag-chip" data-tag="${esc(t.name)}">#${esc(t.name)}</button>`
+            `<button type="button" class="tag-chip ${state.tag.toLowerCase() === t.name.toLowerCase() ? 'is-active' : ''}" data-tag="${esc(
+              t.name
+            )}">#${esc(t.name)}</button>`
         )
         .join('');
     }
@@ -111,6 +125,7 @@
   }
 
   async function loadPosts() {
+    syncUrlFromState();
     updateFilterBanner();
     const params = new URLSearchParams();
     if (state.category) params.set('category', state.category);
@@ -132,7 +147,12 @@
         const url = `/post/${encodeURIComponent(p.slug)}`;
         const tagsHtml = (p.tags || [])
           .slice(0, 5)
-          .map((t) => `<button type="button" class="tag-chip" data-tag="${esc(t)}">#${esc(t)}</button>`)
+          .map(
+            (t) =>
+              `<button type="button" class="tag-chip ${state.tag.toLowerCase() === t.toLowerCase() ? 'is-active' : ''}" data-tag="${esc(
+                t
+              )}">#${esc(t)}</button>`
+          )
           .join('');
         return `
           <article class="post-row">
@@ -161,15 +181,27 @@
       .join('');
   }
 
+  function updateCmdSelection() {
+    const items = Array.from(els.cmdResults.querySelectorAll('.cmd-item'));
+    items.forEach((el, idx) => {
+      const selected = idx === state.cmdIdx;
+      el.classList.toggle('is-selected', selected);
+      el.setAttribute('aria-selected', String(selected));
+      if (selected) el.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   function openSearch() {
     els.cmdBackdrop.classList.add('is-open');
     els.cmdInput.value = state.q;
+    state.cmdIdx = -1;
     els.cmdInput.focus();
     runQuickSearch(els.cmdInput.value);
   }
 
   function closeSearch() {
     els.cmdBackdrop.classList.remove('is-open');
+    state.cmdIdx = -1;
   }
 
   async function runQuickSearch(q) {
@@ -178,6 +210,7 @@
     const res = await fetch(`/api/posts?${params.toString()}`);
     const data = await res.json();
     const posts = (data.posts || []).slice(0, 12);
+    state.cmdIdx = posts.length > 0 ? 0 : -1;
 
     if (posts.length === 0) {
       els.cmdResults.innerHTML = '<div class="empty-state">검색 결과가 없습니다.</div>';
@@ -186,8 +219,8 @@
 
     els.cmdResults.innerHTML = posts
       .map(
-        (p) => `
-        <a class="cmd-item" href="/post/${encodeURIComponent(p.slug)}">
+        (p, idx) => `
+        <a class="cmd-item ${idx === 0 ? 'is-selected' : ''}" role="option" aria-selected="${idx === 0}" href="/post/${encodeURIComponent(p.slug)}">
           <div class="cmd-item__title">${esc(p.title)}</div>
           <div class="cmd-item__sub">${esc(p.category)} · ${formatDate(p.published_at)} · ${esc(
           (p.tags || []).map((t) => `#${t}`).join(' ')
@@ -222,7 +255,8 @@
     document.addEventListener('click', (e) => {
       const tagBtn = e.target.closest('[data-tag]');
       if (!tagBtn) return;
-      state.tag = tagBtn.dataset.tag;
+      state.tag = state.tag.toLowerCase() === tagBtn.dataset.tag.toLowerCase() ? '' : tagBtn.dataset.tag;
+      renderSidebar();
       loadPosts();
     });
 
@@ -247,6 +281,23 @@
       state.searchTimer = setTimeout(() => runQuickSearch(els.cmdInput.value), 160);
     });
 
+    els.cmdInput.addEventListener('keydown', (e) => {
+      const items = els.cmdResults.querySelectorAll('.cmd-item');
+      if (items.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        state.cmdIdx = (state.cmdIdx + 1) % items.length;
+        updateCmdSelection();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        state.cmdIdx = (state.cmdIdx - 1 + items.length) % items.length;
+        updateCmdSelection();
+      } else if (e.key === 'Enter' && state.cmdIdx >= 0 && items[state.cmdIdx]) {
+        e.preventDefault();
+        window.location.href = items[state.cmdIdx].href;
+      }
+    });
+
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -264,7 +315,6 @@
     applyTheme(localStorage.getItem('igise_blog_theme') || 'default');
     bindEvents();
 
-    // Respect URL query params (e.g. /?tag=KaTeX or /?series=...)
     const urlParams = new URLSearchParams(window.location.search);
     state.category = urlParams.get('category') || '';
     state.tag = urlParams.get('tag') || '';
@@ -284,6 +334,11 @@
       if (s.home_url) {
         els.homeBackLink.href = s.home_url;
         els.footerHomeLink.href = s.home_url;
+      }
+      if (s.show_rss_link === false) {
+        document.querySelectorAll('.js-rss-link').forEach((el) => {
+          el.style.display = 'none';
+        });
       }
       els.footerCopy.textContent = `© ${new Date().getFullYear()} ${s.author_name || 'i_gise'} · blog.igise.kro.kr`;
 

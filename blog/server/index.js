@@ -153,6 +153,7 @@ ${itemsXml}
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache');
+      if (!post) res.status(404);
       res.send(html);
     } catch (err) {
       next(err);

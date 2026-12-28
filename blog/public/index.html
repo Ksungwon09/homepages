@@ -8,6 +8,16 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="alternate" type="application/rss+xml" title="RSS Feed" href="/rss.xml" />
 
+  <!-- Apply saved reading theme before first paint (zero FOUC) -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('igise_blog_theme');
+        if (t && t !== 'default') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,6 +28,7 @@
   <link rel="stylesheet" href="/css/blog.css" />
 </head>
 <body>
+  <a href="#mainContent" class="skip-link">본문 바로가기</a>
   <div class="paper-grain" aria-hidden="true"></div>
   <div class="sky-wash" aria-hidden="true"></div>
 
@@ -35,7 +46,7 @@
             <kbd>⌘K</kbd>
           </button>
           <a id="homeBackLink" href="https://igise.kro.kr" class="nav-ghost">홈페이지 ↗</a>
-          <a href="/rss.xml" class="nav-ghost">RSS</a>
+          <a href="/rss.xml" class="nav-ghost js-rss-link">RSS</a>
           <div class="theme-pill" role="group" aria-label="테마 선택">
             <button type="button" data-set-theme="default" class="is-active">순백</button>
             <button type="button" data-set-theme="warm">미색</button>
@@ -64,7 +75,7 @@
       </div>
     </section>
 
-    <main class="container home-layout">
+    <main id="mainContent" class="container home-layout">
       <section aria-label="글 목록">
         <div class="filter-bar">
           <div id="categoryTabs" class="category-tabs"></div>
@@ -75,7 +86,10 @@
           <button id="clearFilterBtn" type="button">필터 초기화</button>
         </div>
 
-        <div id="postList" class="post-list"></div>
+        <div id="postList" class="post-list">
+          <div class="skeleton-row" aria-hidden="true"></div>
+          <div class="skeleton-row" aria-hidden="true"></div>
+        </div>
       </section>
 
       <aside class="home-sidebar" aria-label="블로그 색인">
@@ -101,7 +115,7 @@
         <span id="footerCopy">© 2026 i_gise · blog.igise.kro.kr</span>
         <div style="display: flex; gap: 1.1rem;">
           <a id="footerHomeLink" href="https://igise.kro.kr">igise.kro.kr</a>
-          <a href="/rss.xml">RSS Feed</a>
+          <a href="/rss.xml" class="js-rss-link">RSS Feed</a>
           <a href="/sitemap.xml">Sitemap</a>
         </div>
       </div>
@@ -112,10 +126,10 @@
   <div id="cmdBackdrop" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="블로그 검색">
     <div class="cmd-dialog">
       <div class="cmd-input-wrap">
-        <input id="cmdInput" class="cmd-input" type="search" placeholder="제목, 본문, 태그로 빠르게 검색하세요…" autocomplete="off" />
+        <input id="cmdInput" class="cmd-input" type="search" placeholder="제목, 본문, 태그로 빠르게 검색하세요… (↑↓ 이동 · Enter 열기)" autocomplete="off" />
         <button id="cmdCloseBtn" type="button" class="nav-ghost">ESC</button>
       </div>
-      <div id="cmdResults" class="cmd-results"></div>
+      <div id="cmdResults" class="cmd-results" role="listbox"></div>
     </div>
   </div>
 

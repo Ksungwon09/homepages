@@ -69,6 +69,7 @@
     profFooterNote: document.getElementById('profFooterNote'),
     profWaveIntro: document.getElementById('profWaveIntro'),
     profParallax: document.getElementById('profParallax'),
+    profBlogPreview: document.getElementById('profBlogPreview'),
     passwordForm: document.getElementById('passwordForm'),
     curPassword: document.getElementById('curPassword'),
     newPassword: document.getElementById('newPassword'),
@@ -355,6 +356,7 @@
     els.profFooterNote.value = p.footer_note || '';
     els.profWaveIntro.checked = Boolean(p.wave_intro_enabled);
     els.profParallax.checked = Boolean(p.parallax_enabled);
+    if (els.profBlogPreview) els.profBlogPreview.checked = p.blog_preview_enabled !== false;
   }
 
   /* ========================================================================
@@ -436,6 +438,11 @@
     els.cancelWorkModalBtn.addEventListener('click', closeWorkModal);
     els.workModal.addEventListener('click', (e) => {
       if (e.target === els.workModal) closeWorkModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.workModal.classList.contains('is-open')) {
+        closeWorkModal();
+      }
     });
 
     els.workForm.addEventListener('submit', async (e) => {
@@ -681,6 +688,7 @@
             footer_note: els.profFooterNote.value,
             wave_intro_enabled: els.profWaveIntro.checked,
             parallax_enabled: els.profParallax.checked,
+            blog_preview_enabled: els.profBlogPreview ? els.profBlogPreview.checked : true,
           }),
         });
         state.profile = profile;

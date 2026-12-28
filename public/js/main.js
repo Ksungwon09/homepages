@@ -38,11 +38,16 @@
     countProject: document.getElementById('countProject'),
     countService: document.getElementById('countService'),
     worksList: document.getElementById('worksList'),
+    writingSection: document.getElementById('writing'),
+    recentPostsList: document.getElementById('recentPostsList'),
+    contactSection: document.getElementById('contact'),
+    contactSectionIndex: document.getElementById('contactSectionIndex'),
     contactList: document.getElementById('contactList'),
     footerNote: document.getElementById('footerNote'),
     footerCopyright: document.getElementById('footerCopyright'),
     backToTopBtn: document.getElementById('backToTopBtn'),
     horizonWaveSvg: document.getElementById('horizonWaveSvg'),
+    navLinks: Array.from(document.querySelectorAll('.site-nav .nav-link[href^="#"]')),
   };
 
   const ICONS = {
@@ -421,7 +426,27 @@
       }
     });
 
-    // Header border + subtle horizontal wave drift on scroll
+    // Header border + subtle horizontal wave drift + Scroll-Spy active nav
+    const spySections = ['about', 'works', 'contact']
+      .map((id) => ({ id, el: document.getElementById(id) }))
+      .filter((s) => s.el);
+
+    function updateScrollSpy() {
+      const y = window.scrollY;
+      const offset = y + 150;
+      let activeId = '';
+      for (const s of spySections) {
+        if (s.el.offsetTop <= offset) activeId = s.id;
+      }
+      if (window.innerHeight + y >= document.documentElement.scrollHeight - 24 && spySections.length) {
+        activeId = spySections[spySections.length - 1].id;
+      }
+      els.navLinks.forEach((link) => {
+        const match = activeId && link.getAttribute('href') === `#${activeId}`;
+        link.classList.toggle('is-active', Boolean(match));
+      });
+    }
+
     let scrollTicking = false;
     window.addEventListener(
       'scroll',
@@ -435,11 +460,13 @@
             const drift = Math.sin(y * 0.004) * 18;
             els.horizonWaveSvg.style.transform = `translate3d(${drift.toFixed(1)}px, 0, 0)`;
           }
+          updateScrollSpy();
           scrollTicking = false;
         });
       },
       { passive: true }
     );
+    updateScrollSpy();
 
     // Subtle pointer parallax on hero artwork layers & companion bunny
     if (!prefersReducedMotion && window.matchMedia('(pointer: fine)').matches) {
@@ -498,6 +525,59 @@
     }
   }
 
+  function formatShortDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}.${m}.${day}`;
+  }
+
+  async function loadRecentBlogPosts() {
+    if (!els.writingSection || !els.recentPostsList) return;
+    try {
+      const res = await fetch('/api/blog-posts', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const data = await res.json();
+      const posts = Array.isArray(data.posts) ? data.posts : [];
+      if (!data.enabled || posts.length === 0) {
+        els.writingSection.style.display = 'none';
+        if (els.contactSectionIndex) els.contactSectionIndex.textContent = '03 / CONTACT';
+        els.contactSection?.classList.add('section--tint');
+        return;
+      }
+
+      els.recentPostsList.innerHTML = posts
+        .map((p) => {
+          const dt = formatShortDate(p.published_at);
+          return `
+            <a class="writing-row" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">
+              <div style="min-width:0;">
+                <div class="writing-row__meta">
+                  <span class="writing-row__cat">${escapeHtml(p.category || '노트')}</span>
+                  ${dt ? `<span>· ${escapeHtml(dt)}</span>` : ''}
+                  <span>· ${Number(p.reading_minutes) || 1}분 읽기</span>
+                </div>
+                <h3 class="writing-row__title">${escapeHtml(p.title)}</h3>
+                ${p.excerpt ? `<p class="writing-row__excerpt">${escapeHtml(p.excerpt)}</p>` : ''}
+              </div>
+              <span class="writing-row__arrow" aria-hidden="true">읽기 ↗</span>
+            </a>
+          `;
+        })
+        .join('');
+
+      els.writingSection.style.display = '';
+      els.writingSection.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-inview'));
+      if (els.contactSectionIndex) els.contactSectionIndex.textContent = '04 / CONTACT';
+      els.contactSection?.classList.remove('section--tint');
+    } catch (err) {
+      console.warn('[igise] recent blog posts skipped:', err.message);
+    }
+  }
+
   /* ========================================================================
      Boot & Hydrate from /api/site
      ======================================================================== */
@@ -505,6 +585,7 @@
     bindEvents();
 
     let waveEnabled = true;
+    let blogPreviewEnabled = true;
     try {
       const res = await fetch('/api/site', { headers: { Accept: 'application/json' } });
       if (res.ok) {
@@ -514,6 +595,7 @@
         state.contacts = data.contacts || [];
         state.parallaxEnabled = Boolean(data.profile?.parallax_enabled);
         waveEnabled = Boolean(data.profile?.wave_intro_enabled);
+        blogPreviewEnabled = data.profile?.blog_preview_enabled !== false;
 
         renderProfile(data.profile, state.works, state.contacts);
         renderWorks();
@@ -525,6 +607,10 @@
       }
     } catch (err) {
       console.error('[igise] failed to load /api/site:', err);
+    }
+
+    if (blogPreviewEnabled) {
+      loadRecentBlogPosts();
     }
 
     if (waveEnabled && !prefersReducedMotion) {

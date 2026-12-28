@@ -13,6 +13,20 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
 
+  <!-- Apply saved reading preferences before first paint (zero FOUC) -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('igise_blog_theme');
+        var f = localStorage.getItem('igise_blog_font');
+        var s = localStorage.getItem('igise_blog_size');
+        if (t && t !== 'default') document.documentElement.setAttribute('data-theme', t);
+        if (f) document.documentElement.setAttribute('data-font', f);
+        if (s) document.documentElement.setAttribute('data-size', s);
+      } catch (e) {}
+    })();
+  </script>
+
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,6 +41,7 @@
   <link rel="stylesheet" href="/css/prose.css" />
 </head>
 <body>
+  <a href="#articleRoot" class="skip-link">본문 바로가기</a>
   <div id="readingProgress" class="reading-progress" aria-hidden="true"></div>
   <div class="paper-grain" aria-hidden="true"></div>
   <div class="sky-wash" aria-hidden="true"></div>
@@ -40,6 +55,10 @@
         </a>
 
         <nav class="blog-nav" aria-label="글 페이지 탐색">
+          <button id="openSearchBtn" type="button" class="search-trigger" aria-label="글 검색">
+            <span>검색</span>
+            <kbd>⌘K</kbd>
+          </button>
           <a href="/" class="nav-ghost">← 글 목록</a>
           <a id="homeBackLink" href="https://igise.kro.kr" class="nav-ghost">홈페이지 ↗</a>
           <div class="theme-pill" role="group" aria-label="테마 선택">
@@ -66,8 +85,11 @@
         <div id="articleProse" class="prose"></div>
 
         <div class="article-actions">
-          <button id="clapBtn" type="button" class="clap-btn">
-            <span>공감</span>
+          <button id="clapBtn" type="button" class="clap-btn" aria-pressed="false">
+            <svg class="clap-btn__heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M12 20.5s-7.5-4.7-9.3-9.1C1.4 8.2 3.3 5 6.8 5c2 0 3.7 1.1 5.2 2.9C13.5 6.1 15.2 5 17.2 5c3.5 0 5.4 3.2 4.1 6.4-1.8 4.4-9.3 9.1-9.3 9.1Z" stroke-linejoin="round" />
+            </svg>
+            <span id="likeLabel">공감</span>
             <strong id="likeCount">0</strong>
           </button>
           <button id="copyUrlBtn" type="button" class="nav-ghost">글 링크 복사</button>
@@ -84,9 +106,12 @@
               <input id="commentPassword" class="comment-input" type="password" maxlength="64" placeholder="삭제 비밀번호 (선택)" />
             </div>
             <textarea id="commentContent" class="comment-textarea" maxlength="1200" placeholder="글에 대한 생각이나 피드백을 남겨 주세요." required></textarea>
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
-              <span id="commentStatus" style="font-size: 0.82rem; color: var(--ink-3);"></span>
-              <button type="submit" class="comment-submit">댓글 등록</button>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <span id="commentCharCount" style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-3);">0 / 1200</span>
+                <span id="commentStatus" style="font-size: 0.82rem; color: var(--ink-2);"></span>
+              </div>
+              <button id="commentSubmitBtn" type="submit" class="comment-submit">댓글 등록</button>
             </div>
           </form>
 
@@ -113,10 +138,13 @@
           </div>
         </div>
 
-        <nav id="tocBox" class="toc-box" style="display: none;" aria-label="글 목차">
-          <div class="toc-box__title">On this page</div>
-          <ul id="tocList" class="toc-list"></ul>
-        </nav>
+        <details id="tocDrawer" class="toc-drawer" style="display: none;" open>
+          <summary class="toc-drawer__summary">목차 (On this page)</summary>
+          <nav id="tocBox" class="toc-box" aria-label="글 목차">
+            <div class="toc-box__title">On this page</div>
+            <ul id="tocList" class="toc-list"></ul>
+          </nav>
+        </details>
       </aside>
     </main>
 
@@ -126,6 +154,20 @@
         <a href="/">← 블로그 홈으로</a>
       </div>
     </footer>
+  </div>
+
+  <!-- Floating Back-to-Top Button -->
+  <button id="floatingTopBtn" type="button" class="floating-top" aria-label="맨 위로 이동" title="맨 위로">↑</button>
+
+  <!-- ⌘K Command Search Modal -->
+  <div id="cmdBackdrop" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="블로그 검색">
+    <div class="cmd-dialog">
+      <div class="cmd-input-wrap">
+        <input id="cmdInput" class="cmd-input" type="search" placeholder="제목, 본문, 태그로 빠르게 검색하세요… (↑↓ 이동 · Enter 열기)" autocomplete="off" />
+        <button id="cmdCloseBtn" type="button" class="nav-ghost">ESC</button>
+      </div>
+      <div id="cmdResults" class="cmd-results" role="listbox"></div>
+    </div>
   </div>
 
   <!-- Rich Rendering Libraries (pinned CDN versions) -->

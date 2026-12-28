@@ -262,11 +262,35 @@
   transition: transform 0.35s var(--ease-wave);
 }
 
-.nav-link:hover {
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 200;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-xs);
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 500;
+  transition: top 0.2s ease;
+}
+
+.skip-link:focus {
+  top: 0.85rem;
+}
+
+.nav-link:hover,
+.nav-link.is-active {
   color: var(--ink);
 }
 
-.nav-link:hover::after {
+.nav-link.is-active {
+  font-weight: 600;
+}
+
+.nav-link:hover::after,
+.nav-link.is-active::after {
   transform: scaleX(1);
   transform-origin: left center;
 }
@@ -971,6 +995,117 @@
   font-size: 0.94rem;
 }
 
+/* Loading hairline skeletons */
+.skeleton-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.5rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.skeleton-row span {
+  display: block;
+  height: 13px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(22, 38, 62, 0.05) 25%, rgba(37, 145, 230, 0.09) 50%, rgba(22, 38, 62, 0.05) 75%);
+  background-size: 200% 100%;
+  animation: skelShimmer 1.5s ease-in-out infinite;
+}
+
+.skeleton-row span:first-child {
+  width: 38%;
+  height: 16px;
+}
+
+.skeleton-row span:last-child {
+  width: 72%;
+}
+
+@keyframes skelShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ==========================================================================
+   03 / Recent Blog Writing Spread
+   ========================================================================== */
+.writing-list {
+  border-top: 1px solid var(--rule-strong);
+}
+
+.writing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.55rem 1.5rem;
+  align-items: start;
+  padding: 1.45rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  transition: background-color 0.25s ease, padding-left 0.32s var(--ease-wave);
+}
+
+.writing-row:hover {
+  background: rgba(255, 255, 255, 0.72);
+  padding-left: 0.9rem;
+}
+
+.writing-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.42rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-3);
+}
+
+.writing-row__cat {
+  color: var(--sky-deep);
+  font-weight: 500;
+}
+
+.writing-row__title {
+  margin: 0 0 0.38rem;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  line-height: 1.44;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: keep-all;
+  transition: color 0.22s ease;
+}
+
+.writing-row:hover .writing-row__title {
+  color: var(--sky-deep);
+}
+
+.writing-row__excerpt {
+  margin: 0;
+  font-size: 0.91rem;
+  line-height: 1.65;
+  color: var(--ink-2);
+  word-break: keep-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.writing-row__arrow {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  padding-top: 0.2rem;
+  white-space: nowrap;
+  transition: color 0.22s ease, transform 0.28s var(--ease-wave);
+}
+
+.writing-row:hover .writing-row__arrow {
+  color: var(--sky-deep);
+  transform: translate(2px, -2px);
+}
+
 /* ==========================================================================
    03 / Contact & Links Spread
    ========================================================================== */
@@ -1220,6 +1355,16 @@
   .contact-row__value {
     grid-column: 2 / span 2;
     font-size: 0.8rem;
+  }
+
+  .writing-row {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+    padding: 1.2rem 0.25rem;
+  }
+
+  .writing-row:hover {
+    padding-left: 0.45rem;
   }
 }
 

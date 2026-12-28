@@ -22,6 +22,7 @@ const DEFAULT_PROFILE = {
   ].join('\n'),
   wave_intro_enabled: 1,
   parallax_enabled: 1,
+  blog_preview_enabled: 1,
   footer_note: '바람 부는 날의 연처럼, 가볍지만 선명하게 남는 작업을 이어갑니다.',
 };
 
@@ -350,10 +351,20 @@ function createMysqlStore() {
           about_focus TEXT NOT NULL,
           wave_intro_enabled TINYINT(1) NOT NULL DEFAULT 1,
           parallax_enabled TINYINT(1) NOT NULL DEFAULT 1,
+          blog_preview_enabled TINYINT(1) NOT NULL DEFAULT 1,
           footer_note VARCHAR(240) NOT NULL DEFAULT '',
           updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
+
+      // Idempotent migration for existing production databases
+      const [bpCol] = await pool.query(
+        `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'site_profile' AND COLUMN_NAME = 'blog_preview_enabled'`
+      );
+      if (bpCol.length === 0) {
+        await pool.query('ALTER TABLE site_profile ADD COLUMN blog_preview_enabled TINYINT(1) NOT NULL DEFAULT 1');
+      }
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS works (
@@ -406,8 +417,8 @@ function createMysqlStore() {
           `INSERT INTO site_profile
             (id, display_name, handle, domain_label, role_label, hero_eyebrow, hero_title,
              hero_subtitle, about_heading, about_body, about_focus, wave_intro_enabled,
-             parallax_enabled, footer_note)
-           VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             parallax_enabled, blog_preview_enabled, footer_note)
+           VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             DEFAULT_PROFILE.display_name,
             DEFAULT_PROFILE.handle,
@@ -421,6 +432,7 @@ function createMysqlStore() {
             DEFAULT_PROFILE.about_focus,
             DEFAULT_PROFILE.wave_intro_enabled,
             DEFAULT_PROFILE.parallax_enabled,
+            DEFAULT_PROFILE.blog_preview_enabled,
             DEFAULT_PROFILE.footer_note,
           ]
         );
@@ -505,6 +517,7 @@ function createMysqlStore() {
         'about_focus',
         'wave_intro_enabled',
         'parallax_enabled',
+        'blog_preview_enabled',
         'footer_note',
       ];
       const sets = [];

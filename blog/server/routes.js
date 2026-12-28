@@ -180,6 +180,7 @@ function createRoutes(store, uploadDir) {
           home_url: settings.home_url,
           site_url: settings.site_url,
           comments_enabled: Boolean(settings.comments_enabled),
+          show_rss_link: settings.show_rss_link !== undefined ? Boolean(settings.show_rss_link) : true,
         },
         stats: {
           total_posts: posts.length,
@@ -198,6 +199,29 @@ function createRoutes(store, uploadDir) {
       next(err);
     }
   });
+
+  function resolveVoterHash(req, res, secret, { createIfMissing = false } = {}) {
+    const cookies = parseCookies(req);
+    let voterId = cookies.igise_voter;
+    if (!voterId || !/^[a-f0-9]{32}$/i.test(voterId)) {
+      if (!createIfMissing) return '';
+      voterId = crypto.randomBytes(16).toString('hex');
+      const isHttps =
+        req.secure ||
+        (typeof req.headers['x-forwarded-proto'] === 'string' &&
+          req.headers['x-forwarded-proto'].split(',')[0].trim() === 'https');
+      const cookieStr = [
+        `igise_voter=${voterId}`,
+        'Path=/',
+        'HttpOnly',
+        'SameSite=Lax',
+        'Max-Age=31536000',
+        ...(isHttps ? ['Secure'] : []),
+      ].join('; ');
+      res.append('Set-Cookie', cookieStr);
+    }
+    return crypto.createHash('sha256').update(`voter:${voterId}:${secret}`).digest('hex');
+  }
 
   router.get('/posts', async (req, res, next) => {
     try {
@@ -238,7 +262,7 @@ function createRoutes(store, uploadDir) {
   router.get('/posts/:slug', async (req, res, next) => {
     try {
       const slug = cleanText(req.params.slug, 140);
-      const adminOk = await isAuthenticated(req);
+      const [adminOk, authRow] = await Promise.all([isAuthenticated(req), store.getAuth()]);
       const post = await store.getPostBySlug(slug, { allowDraft: adminOk });
       if (!post) return res.status(404).json({ error: '글을 찾을 수 없습니다.' });
 
@@ -249,13 +273,16 @@ function createRoutes(store, uploadDir) {
         post.views = (post.views || 0) + 1;
       }
 
-      const [settings, comments, seriesPosts, allPublished] = await Promise.all([
+      const voterHash = resolveVoterHash(req, res, authRow.session_secret, { createIfMissing: false });
+
+      const [settings, comments, seriesPosts, allPublished, liked] = await Promise.all([
         store.getSettings(),
         store.listComments(post.id, { includeHidden: false }),
         post.series_name
           ? store.listPosts({ includeAll: false, series: post.series_name })
           : Promise.resolve([]),
         store.listPosts({ includeAll: false }),
+        voterHash ? store.hasLiked(post.id, voterHash) : Promise.resolve(false),
       ]);
 
       // Compute prev/next navigation
@@ -271,6 +298,11 @@ function createRoutes(store, uploadDir) {
           author_bio: settings.author_bio,
           home_url: settings.home_url,
           comments_enabled: Boolean(settings.comments_enabled),
+          show_rss_link: settings.show_rss_link !== undefined ? Boolean(settings.show_rss_link) : true,
+        },
+        viewer: {
+          liked: Boolean(liked),
+          is_admin: Boolean(adminOk),
         },
         post: {
           ...post,
@@ -309,11 +341,14 @@ function createRoutes(store, uploadDir) {
       if (!post) return res.status(404).json({ error: '글을 찾을 수 없습니다.' });
 
       const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-      if (!checkSlidingLimit(recentLikes, `${ip}:${post.id}`, 60 * 60 * 1000, 10)) {
-        return res.status(429).json({ error: '잠시 뒤에 다시 공감해 주세요.' });
+      if (!checkSlidingLimit(recentLikes, `${ip}:${post.id}`, 60 * 1000, 12)) {
+        return res.status(429).json({ error: '잠시 뒤에 다시 시도해 주세요.' });
       }
-      const likes = await store.incrementLikes(post.id);
-      res.json({ ok: true, likes });
+      const authRow = await store.getAuth();
+      const voterHash = resolveVoterHash(req, res, authRow.session_secret, { createIfMissing: true });
+      const result = await store.toggleLike(post.id, voterHash);
+      if (!result) return res.status(404).json({ error: '글을 찾을 수 없습니다.' });
+      res.json({ ok: true, liked: result.liked, likes: result.likes });
     } catch (err) {
       next(err);
     }
@@ -462,7 +497,11 @@ function createRoutes(store, uploadDir) {
         store.listAllComments(),
       ]);
       res.json({
-        settings: { ...settings, comments_enabled: Boolean(settings.comments_enabled) },
+        settings: {
+          ...settings,
+          comments_enabled: Boolean(settings.comments_enabled),
+          show_rss_link: settings.show_rss_link !== undefined ? Boolean(settings.show_rss_link) : true,
+        },
         posts: posts.map((p) => ({ ...p, is_pinned: Boolean(p.is_pinned) })),
         comments: comments.map((c) => ({
           ...c,
@@ -630,9 +669,17 @@ function createRoutes(store, uploadDir) {
       if (b.home_url !== undefined) payload.home_url = cleanUrlOrPath(b.home_url, 200) || 'https://igise.kro.kr';
       if (b.site_url !== undefined) payload.site_url = cleanUrlOrPath(b.site_url, 200) || 'https://blog.igise.kro.kr';
       if (b.comments_enabled !== undefined) payload.comments_enabled = b.comments_enabled ? 1 : 0;
+      if (b.show_rss_link !== undefined) payload.show_rss_link = b.show_rss_link ? 1 : 0;
 
       const settings = await store.updateSettings(payload);
-      res.json({ ok: true, settings: { ...settings, comments_enabled: Boolean(settings.comments_enabled) } });
+      res.json({
+        ok: true,
+        settings: {
+          ...settings,
+          comments_enabled: Boolean(settings.comments_enabled),
+          show_rss_link: settings.show_rss_link !== undefined ? Boolean(settings.show_rss_link) : true,
+        },
+      });
     } catch (err) {
       next(err);
     }

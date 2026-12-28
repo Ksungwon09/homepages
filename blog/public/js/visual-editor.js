@@ -509,7 +509,7 @@
   /* ========================================================================
      Visual Block Editor UI Controller
      ======================================================================== */
-  function createVisualEditor({ rootEl, onChange, onUploadImage, onShowToast }) {
+  function createVisualEditor({ rootEl, onChange, onUploadImage, onShowToast, onRequestLink }) {
     let blocks = [];
     let activeEditable = null;
     let savedRange = null;
@@ -582,6 +582,39 @@
       syncEditableBlock(activeEditable);
     }
 
+    function insertLink(rawUrl, rawLabel) {
+      const url = String(rawUrl || '').trim();
+      if (!url || !/^https?:\/\/|^mailto:|^\//i.test(url)) {
+        onShowToast?.('유효한 URL(https://... 또는 mailto:...)을 입력해 주세요.', true);
+        return false;
+      }
+      if (!restoreSelection()) {
+        onShowToast?.('먼저 글 문단 블록을 클릭해 주세요.', true);
+        return false;
+      }
+      const sel = window.getSelection();
+      const label = String(rawLabel || '').trim() || (sel ? sel.toString().trim() : '') || url;
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = label;
+      const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : document.createRange();
+      if (!sel || sel.rangeCount === 0) {
+        range.selectNodeContents(activeEditable);
+        range.collapse(false);
+      }
+      range.deleteContents();
+      range.insertNode(a);
+      range.setStartAfter(a);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      savedRange = range.cloneRange();
+      syncEditableBlock(activeEditable);
+      return true;
+    }
+
     function applyInlineCommand(cmd, val = null) {
       if (!restoreSelection()) {
         onShowToast?.('먼저 글 문단 블록을 클릭해 주세요.', true);
@@ -609,23 +642,9 @@
       if (cmd === 'link') {
         const sel = window.getSelection();
         const curText = sel ? sel.toString().trim() : '';
-        const url = window.prompt('연결할 URL을 입력하세요 (https://...):', 'https://');
-        if (!url || !/^https?:\/\/|^mailto:|^\//i.test(url.trim())) return;
-        const label = curText || window.prompt('링크에 표시할 텍스트:', url.trim()) || url.trim();
-        const a = document.createElement('a');
-        a.href = url.trim();
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.textContent = label;
-        const range = sel.getRangeAt(0);
-        range.deleteContents();
-        range.insertNode(a);
-        range.setStartAfter(a);
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
-        savedRange = range.cloneRange();
-        syncEditableBlock(activeEditable);
+        if (typeof onRequestLink === 'function') {
+          onRequestLink(curText);
+        }
         return;
       }
       if (cmd === 'align') {
@@ -971,6 +990,8 @@
             <div class="vb-block__head">
               <span class="vb-block__tag">${TYPE_LABELS[b.type] || b.type}</span>
               <div class="vb-block__actions">
+                <button type="button" class="vb-mini-btn" data-insert-below title="이 블록 바로 아래에 새 문단 삽입">+ 문단</button>
+                <button type="button" class="vb-mini-btn" data-dup-block title="블록 복제">복제</button>
                 <button type="button" class="vb-mini-btn" data-move="-1" title="위로" ${idx === 0 ? 'disabled' : ''}>↑</button>
                 <button type="button" class="vb-mini-btn" data-move="1" title="아래로" ${idx === blocks.length - 1 ? 'disabled' : ''}>↓</button>
                 <button type="button" class="vb-mini-btn vb-mini-btn--del" data-del-block title="삭제">삭제</button>
@@ -1097,6 +1118,20 @@
       if (idx === -1) return;
       const b = blocks[idx];
 
+      if (e.target.closest('[data-insert-below]')) {
+        addBlock('paragraph', b.id);
+        return;
+      }
+
+      if (e.target.closest('[data-dup-block]')) {
+        const copy = JSON.parse(JSON.stringify(b));
+        copy.id = nextId();
+        blocks.splice(idx + 1, 0, copy);
+        render();
+        notify();
+        return;
+      }
+
       if (e.target.closest('[data-del-block]')) {
         blocks.splice(idx, 1);
         if (blocks.length === 0) blocks.push({ id: nextId(), type: 'paragraph', html: '', align: 'left' });
@@ -1189,6 +1224,7 @@
       },
       addBlock,
       applyInlineCommand,
+      insertLink,
     };
   }
 

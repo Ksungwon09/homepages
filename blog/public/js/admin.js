@@ -36,8 +36,10 @@
     adminPostSearch: document.getElementById('adminPostSearch'),
     adminPostsList: document.getElementById('adminPostsList'),
     editorHeading: document.getElementById('editorHeading'),
+    dirtyBadge: document.getElementById('dirtyBadge'),
     savePostBtn: document.getElementById('savePostBtn'),
     fullPreviewBtn: document.getElementById('fullPreviewBtn'),
+    livePostLink: document.getElementById('livePostLink'),
     metaDrawer: document.getElementById('metaDrawer'),
     editPostId: document.getElementById('editPostId'),
     editTitle: document.getElementById('editTitle'),
@@ -70,6 +72,12 @@
     previewModalTitle: document.getElementById('previewModalTitle'),
     previewModalProse: document.getElementById('previewModalProse'),
     closePreviewModalBtn: document.getElementById('closePreviewModalBtn'),
+    linkModal: document.getElementById('linkModal'),
+    linkModalForm: document.getElementById('linkModalForm'),
+    linkModalUrl: document.getElementById('linkModalUrl'),
+    linkModalLabel: document.getElementById('linkModalLabel'),
+    closeLinkModalBtn: document.getElementById('closeLinkModalBtn'),
+    cancelLinkModalBtn: document.getElementById('cancelLinkModalBtn'),
     settingsForm: document.getElementById('settingsForm'),
     setBlogTitle: document.getElementById('setBlogTitle'),
     setAuthorName: document.getElementById('setAuthorName'),
@@ -77,6 +85,7 @@
     setAuthorBio: document.getElementById('setAuthorBio'),
     setHomeUrl: document.getElementById('setHomeUrl'),
     setCommentsEnabled: document.getElementById('setCommentsEnabled'),
+    setShowRss: document.getElementById('setShowRss'),
     adminCommentsList: document.getElementById('adminCommentsList'),
     passwordForm: document.getElementById('passwordForm'),
     curPw: document.getElementById('curPw'),
@@ -84,6 +93,35 @@
     newPwConfirm: document.getElementById('newPwConfirm'),
     toast: document.getElementById('toast'),
   };
+
+  function setDirty(flag) {
+    state.dirty = Boolean(flag);
+    if (els.dirtyBadge) {
+      els.dirtyBadge.classList.toggle('hidden', !state.dirty);
+    }
+  }
+
+  function updateLivePostLink(slug) {
+    if (!els.livePostLink) return;
+    if (slug) {
+      els.livePostLink.href = `/post/${encodeURIComponent(slug)}`;
+      els.livePostLink.classList.remove('hidden');
+    } else {
+      els.livePostLink.classList.add('hidden');
+    }
+  }
+
+  function openLinkModal(selectedText = '') {
+    if (!els.linkModal) return;
+    els.linkModalForm.reset();
+    els.linkModalLabel.value = selectedText || '';
+    els.linkModal.classList.add('is-open');
+    els.linkModalUrl.focus();
+  }
+
+  function closeLinkModal() {
+    els.linkModal?.classList.remove('is-open');
+  }
 
   function esc(s) {
     return window.BlogRenderer.escapeHtml(s);
@@ -304,7 +342,8 @@
     visualEditor.loadFromMarkdown(savedDraft);
     updateLivePreview();
     updateStats(savedDraft);
-    state.dirty = false;
+    updateLivePostLink('');
+    setDirty(false);
     syncMetaDrawerForViewport();
     switchTab('editor');
     els.editTitle.focus();
@@ -332,7 +371,8 @@
       visualEditor.loadFromMarkdown(md);
       updateLivePreview();
       updateStats(md);
-      state.dirty = false;
+      updateLivePostLink(post.slug);
+      setDirty(false);
       syncMetaDrawerForViewport();
       switchTab('editor');
     } catch (err) {
@@ -357,7 +397,7 @@
     const replacement = wrapPrefix || wrapSuffix ? `${wrapPrefix}${selected || snippet}${wrapSuffix}` : snippet;
     ta.setRangeText(replacement, start, end, 'end');
     ta.focus();
-    state.dirty = true;
+    setDirty(true);
     updateLivePreview();
   }
 
@@ -415,19 +455,23 @@
     }
 
     try {
+      let savedSlug = '';
       if (id) {
         const { post } = await api(`/api/admin/posts/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
         els.editSlug.value = post.slug;
+        savedSlug = post.slug;
         showToast('글이 저장되었습니다.');
       } else {
         const { post } = await api('/api/admin/posts', { method: 'POST', body: JSON.stringify(payload) });
         els.editPostId.value = String(post.id);
         els.editSlug.value = post.slug;
+        savedSlug = post.slug;
         els.editorHeading.textContent = '글 편집';
         localStorage.removeItem(DRAFT_STORAGE_KEY);
         showToast('새 글이 발행되었습니다.');
       }
-      state.dirty = false;
+      updateLivePostLink(savedSlug);
+      setDirty(false);
       await loadStudioState();
     } catch (err) {
       showToast(err.message, true);
@@ -447,6 +491,7 @@
     els.setAuthorBio.value = s.author_bio || '';
     els.setHomeUrl.value = s.home_url || '';
     els.setCommentsEnabled.checked = Boolean(s.comments_enabled);
+    if (els.setShowRss) els.setShowRss.checked = s.show_rss_link !== false;
   }
 
   function renderCommentsList() {
@@ -489,11 +534,12 @@
       rootEl: els.visualBlocksRoot,
       onChange: (md) => {
         els.editContent.value = md;
-        state.dirty = true;
+        setDirty(true);
         updateStats(md);
       },
       onUploadImage: uploadImageFile,
       onShowToast: showToast,
+      onRequestLink: openLinkModal,
     });
     visualEditor.loadFromMarkdown('');
 
@@ -573,6 +619,36 @@
       if (e.target === els.previewModal) els.previewModal.classList.remove('is-open');
     });
 
+    // Custom Link Modal (replaces browser prompt in visual mode)
+    els.closeLinkModalBtn?.addEventListener('click', closeLinkModal);
+    els.cancelLinkModalBtn?.addEventListener('click', closeLinkModal);
+    els.linkModal?.addEventListener('click', (e) => {
+      if (e.target === els.linkModal) closeLinkModal();
+    });
+    els.linkModalForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ok = visualEditor?.insertLink(els.linkModalUrl.value, els.linkModalLabel.value);
+      if (ok) closeLinkModal();
+    });
+
+    // Mark dirty when editing post title or metadata
+    [
+      els.editTitle,
+      els.editSubtitle,
+      els.editSlug,
+      els.editCategory,
+      els.editTags,
+      els.editStatus,
+      els.editSeriesName,
+      els.editSeriesOrder,
+      els.editCoverUrl,
+      els.editExcerpt,
+      els.editPinned,
+    ].forEach((field) => {
+      field?.addEventListener('input', () => setDirty(true));
+      field?.addEventListener('change', () => setDirty(true));
+    });
+
     // Visual mode rich formatting toolbar (use mousedown preventDefault so text selection stays intact!)
     els.visualToolbar.addEventListener('mousedown', (e) => {
       if (e.target.closest('button')) e.preventDefault();
@@ -639,13 +715,16 @@
     });
 
     els.editContent.addEventListener('input', () => {
-      state.dirty = true;
+      setDirty(true);
       clearTimeout(state.previewTimer);
       state.previewTimer = setTimeout(updateLivePreview, 180);
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') els.previewModal.classList.remove('is-open');
+      if (e.key === 'Escape') {
+        els.previewModal.classList.remove('is-open');
+        closeLinkModal();
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         if (document.getElementById('panel-editor').classList.contains('is-active')) {
           e.preventDefault();
@@ -740,6 +819,7 @@
             author_bio: els.setAuthorBio.value,
             home_url: els.setHomeUrl.value,
             comments_enabled: els.setCommentsEnabled.checked,
+            show_rss_link: els.setShowRss ? els.setShowRss.checked : true,
           }),
         });
         state.settings = settings;

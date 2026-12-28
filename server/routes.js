@@ -116,6 +116,7 @@ function createRoutes(store) {
           about_focus: profile.about_focus,
           wave_intro_enabled: Boolean(profile.wave_intro_enabled),
           parallax_enabled: Boolean(profile.parallax_enabled),
+          blog_preview_enabled: profile.blog_preview_enabled !== 0 && profile.blog_preview_enabled !== false,
           footer_note: profile.footer_note,
         },
         works: works.map((w) => ({
@@ -133,6 +134,55 @@ function createRoutes(store) {
         })),
         contacts,
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Recent 3 blog posts proxy (30s in-memory cache, graceful fallback)
+  const blogPostsCache = { ts: 0, posts: null };
+  router.get('/blog-posts', async (req, res, next) => {
+    try {
+      const profile = await store.getProfile();
+      const enabled = profile.blog_preview_enabled !== 0 && profile.blog_preview_enabled !== false;
+      res.setHeader('Cache-Control', 'no-cache');
+      if (!enabled) {
+        return res.json({ enabled: false, posts: [] });
+      }
+
+      const now = Date.now();
+      if (blogPostsCache.posts && now - blogPostsCache.ts < 30 * 1000) {
+        return res.json({ enabled: true, posts: blogPostsCache.posts });
+      }
+
+      const apiUrl = process.env.BLOG_API_URL || 'https://blog.igise.kro.kr/api/posts';
+      const publicBase = (process.env.BLOG_PUBLIC_URL || 'https://blog.igise.kro.kr').replace(/\/+$/, '');
+      try {
+        const upstream = await fetch(apiUrl, {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (upstream.ok) {
+          const data = await upstream.json();
+          const list = Array.isArray(data.posts) ? data.posts : [];
+          const posts = list.slice(0, 3).map((p) => ({
+            slug: String(p.slug || ''),
+            title: String(p.title || ''),
+            category: String(p.category || '노트'),
+            excerpt: String(p.excerpt || ''),
+            reading_minutes: Number(p.reading_minutes) || 1,
+            published_at: p.published_at || p.created_at || null,
+            url: `${publicBase}/post/${encodeURIComponent(p.slug || '')}`,
+          }));
+          blogPostsCache.ts = now;
+          blogPostsCache.posts = posts;
+          return res.json({ enabled: true, posts });
+        }
+      } catch (fetchErr) {
+        console.warn('[blog-posts proxy] upstream fetch skipped:', fetchErr.message);
+      }
+
+      return res.json({ enabled: true, posts: blogPostsCache.posts || [] });
     } catch (err) {
       next(err);
     }
@@ -220,6 +270,7 @@ function createRoutes(store) {
           ...profile,
           wave_intro_enabled: Boolean(profile.wave_intro_enabled),
           parallax_enabled: Boolean(profile.parallax_enabled),
+          blog_preview_enabled: profile.blog_preview_enabled !== 0 && profile.blog_preview_enabled !== false,
         },
         works: works.map((w) => ({
           ...w,
@@ -255,6 +306,7 @@ function createRoutes(store) {
       if (b.footer_note !== undefined) payload.footer_note = cleanText(b.footer_note, 240);
       if (b.wave_intro_enabled !== undefined) payload.wave_intro_enabled = b.wave_intro_enabled ? 1 : 0;
       if (b.parallax_enabled !== undefined) payload.parallax_enabled = b.parallax_enabled ? 1 : 0;
+      if (b.blog_preview_enabled !== undefined) payload.blog_preview_enabled = b.blog_preview_enabled ? 1 : 0;
 
       const updated = await store.updateProfile(payload);
       res.json({
@@ -263,6 +315,7 @@ function createRoutes(store) {
           ...updated,
           wave_intro_enabled: Boolean(updated.wave_intro_enabled),
           parallax_enabled: Boolean(updated.parallax_enabled),
+          blog_preview_enabled: updated.blog_preview_enabled !== 0 && updated.blog_preview_enabled !== false,
         },
       });
     } catch (err) {

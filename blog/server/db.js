@@ -11,6 +11,7 @@ const DEFAULT_SETTINGS = {
   home_url: 'https://igise.kro.kr',
   site_url: 'https://blog.igise.kro.kr',
   comments_enabled: 1,
+  show_rss_link: 1,
 };
 
 const WELCOME_POST_MD = `> [!NOTE] 환영합니다
@@ -265,6 +266,7 @@ function createMemoryStore() {
       updated_at: nowIso,
     })),
     comments: [],
+    likedBy: new Set(),
     auth: {
       password_hash: '',
       session_secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
@@ -358,11 +360,25 @@ function createMemoryStore() {
       const found = state.posts.find((p) => p.id === Number(id));
       if (found) found.views += 1;
     },
-    async incrementLikes(id) {
-      const found = state.posts.find((p) => p.id === Number(id));
+    async hasLiked(postId, voterHash) {
+      if (!voterHash) return false;
+      return state.likedBy.has(`${Number(postId)}:${voterHash}`);
+    },
+    async toggleLike(postId, voterHash) {
+      const found = state.posts.find((p) => p.id === Number(postId));
       if (!found) return null;
-      found.likes += 1;
-      return found.likes;
+      const key = `${Number(postId)}:${voterHash}`;
+      let liked;
+      if (state.likedBy.has(key)) {
+        state.likedBy.delete(key);
+        found.likes = Math.max(0, (found.likes || 0) - 1);
+        liked = false;
+      } else {
+        state.likedBy.add(key);
+        found.likes = (found.likes || 0) + 1;
+        liked = true;
+      }
+      return { liked, likes: found.likes };
     },
     async listComments(postId, { includeHidden = false } = {}) {
       return state.comments
@@ -457,9 +473,18 @@ function createMysqlStore() {
           home_url VARCHAR(200) NOT NULL DEFAULT 'https://igise.kro.kr',
           site_url VARCHAR(200) NOT NULL DEFAULT 'https://blog.igise.kro.kr',
           comments_enabled TINYINT(1) NOT NULL DEFAULT 1,
+          show_rss_link TINYINT(1) NOT NULL DEFAULT 1,
           updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
+
+      // Idempotent column migration for existing databases
+      const [rssCol] = await pool.query(
+        "SELECT COUNT(*) AS cnt FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'blog_settings' AND COLUMN_NAME = 'show_rss_link'"
+      );
+      if (rssCol[0].cnt === 0) {
+        await pool.query('ALTER TABLE blog_settings ADD COLUMN show_rss_link TINYINT(1) NOT NULL DEFAULT 1');
+      }
 
       await pool.query(`
         CREATE TABLE IF NOT EXISTS blog_posts (
@@ -485,6 +510,16 @@ function createMysqlStore() {
           INDEX idx_status_pub (status, is_pinned, published_at),
           INDEX idx_category (category),
           INDEX idx_series (series_name, series_order)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS blog_post_likes (
+          post_id INT UNSIGNED NOT NULL,
+          voter_hash CHAR(64) NOT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (post_id, voter_hash),
+          CONSTRAINT fk_blog_likes_post FOREIGN KEY (post_id) REFERENCES blog_posts(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
 
@@ -593,6 +628,7 @@ function createMysqlStore() {
         'home_url',
         'site_url',
         'comments_enabled',
+        'show_rss_link',
       ];
       const sets = [];
       const params = [];
@@ -739,10 +775,43 @@ function createMysqlStore() {
       await pool.query('UPDATE blog_posts SET views = views + 1 WHERE id = ?', [Number(id)]);
     },
 
-    async incrementLikes(id) {
-      await pool.query('UPDATE blog_posts SET likes = likes + 1 WHERE id = ?', [Number(id)]);
-      const [rows] = await pool.query('SELECT likes FROM blog_posts WHERE id = ?', [Number(id)]);
-      return rows[0] ? rows[0].likes : null;
+    async hasLiked(postId, voterHash) {
+      if (!voterHash) return false;
+      const [rows] = await pool.query(
+        'SELECT 1 FROM blog_post_likes WHERE post_id = ? AND voter_hash = ? LIMIT 1',
+        [Number(postId), voterHash]
+      );
+      return rows.length > 0;
+    },
+
+    async toggleLike(postId, voterHash) {
+      const pid = Number(postId);
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [existing] = await conn.query(
+          'SELECT 1 FROM blog_post_likes WHERE post_id = ? AND voter_hash = ? FOR UPDATE',
+          [pid, voterHash]
+        );
+        let liked;
+        if (existing.length > 0) {
+          await conn.query('DELETE FROM blog_post_likes WHERE post_id = ? AND voter_hash = ?', [pid, voterHash]);
+          await conn.query('UPDATE blog_posts SET likes = GREATEST(0, likes - 1) WHERE id = ?', [pid]);
+          liked = false;
+        } else {
+          await conn.query('INSERT INTO blog_post_likes (post_id, voter_hash) VALUES (?, ?)', [pid, voterHash]);
+          await conn.query('UPDATE blog_posts SET likes = likes + 1 WHERE id = ?', [pid]);
+          liked = true;
+        }
+        const [rows] = await conn.query('SELECT likes FROM blog_posts WHERE id = ?', [pid]);
+        await conn.commit();
+        return rows[0] ? { liked, likes: rows[0].likes } : null;
+      } catch (err) {
+        await conn.rollback();
+        throw err;
+      } finally {
+        conn.release();
+      }
     },
 
     async listComments(postId, { includeHidden = false } = {}) {

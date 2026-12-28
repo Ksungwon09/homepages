@@ -66,6 +66,7 @@
           <span class="studio-badge">STUDIO</span>
         </div>
         <div class="studio-header__actions">
+          <a href="https://igise.kro.kr/admin" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm hide-xs">홈페이지 관리 ↗</a>
           <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">블로그 ↗</a>
           <button id="logoutBtn" type="button" class="btn btn--ghost btn--sm">로그아웃</button>
         </div>
@@ -106,13 +107,17 @@
       <!-- TAB 2: Dual-Mode Writing Studio -->
       <section id="panel-editor" class="studio-panel">
         <div class="panel-top">
-          <h2 id="editorHeading">새 글 작성</h2>
-          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+          <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+            <h2 id="editorHeading">새 글 작성</h2>
+            <span id="dirtyBadge" class="dirty-badge hidden">● 저장되지 않음</span>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center;">
             <div class="mode-switcher" role="group" aria-label="작성 모드 전환">
               <button type="button" id="modeVisualBtn" data-editor-mode="visual" class="is-active">간편 작성</button>
               <button type="button" id="modeMarkdownBtn" data-editor-mode="markdown">마크다운</button>
             </div>
             <button id="fullPreviewBtn" type="button" class="btn btn--ghost btn--sm">미리보기</button>
+            <a id="livePostLink" href="/" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm hidden">실제 화면 ↗</a>
           </div>
         </div>
 
@@ -310,10 +315,14 @@
                 <label for="setHomeUrl">메인 홈페이지 URL</label>
                 <input id="setHomeUrl" class="input" type="url" maxlength="200" />
               </div>
-              <div class="field" style="justify-content: flex-end;">
+              <div class="field" style="justify-content: flex-end; gap: 0.5rem;">
                 <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
                   <input id="setCommentsEnabled" type="checkbox" checked />
                   <span>방문자 댓글 허용</span>
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                  <input id="setShowRss" type="checkbox" checked />
+                  <span>상단·하단 RSS 링크 표시</span>
                 </label>
               </div>
             </div>
@@ -360,6 +369,30 @@
       <div class="preview-modal__body">
         <div id="previewModalProse" class="prose"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Custom Link Insertion Modal (replaces browser prompt in Visual Mode) -->
+  <div id="linkModal" class="preview-modal" role="dialog" aria-modal="true" aria-label="링크 삽입">
+    <div class="preview-modal__dialog" style="max-width: 440px;">
+      <div class="preview-modal__head">
+        <strong>텍스트 링크 삽입</strong>
+        <button id="closeLinkModalBtn" type="button" class="btn btn--ghost btn--sm">닫기</button>
+      </div>
+      <form id="linkModalForm" style="padding: 1.2rem;">
+        <div class="field" style="margin-bottom: 0.85rem;">
+          <label for="linkModalUrl">연결할 주소 (URL)</label>
+          <input id="linkModalUrl" class="input" type="url" placeholder="https://igise.kro.kr" required />
+        </div>
+        <div class="field" style="margin-bottom: 1.1rem;">
+          <label for="linkModalLabel">표시 텍스트 (비우면 URL 표시)</label>
+          <input id="linkModalLabel" class="input" type="text" placeholder="링크 텍스트" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+          <button id="cancelLinkModalBtn" type="button" class="btn btn--ghost">취소</button>
+          <button type="submit" class="btn btn--primary">링크 삽입</button>
+        </div>
+      </form>
     </div>
   </div>
 
