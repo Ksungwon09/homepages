@@ -1,0 +1,17 @@
+{
+  "name": "igise-homepage",
+  "version": "1.0.0",
+  "description": "Personal editorial homepage and admin portal for igise.kro.kr",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "DEV_MEMORY_DB=1 node server/index.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mysql2": "^3.11.5"
+  }
+}

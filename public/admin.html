@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>관리 패널 — igise.kro.kr</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap" />
+
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body class="admin-body">
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <!-- Auth Gate: First-time Password Setup OR Login -->
+  <section id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <img src="/assets/bunny-kite.webp" alt="" class="auth-card__vignette" aria-hidden="true" />
+      <p class="auth-card__eyebrow">IGISE.KRO.KR · ADMIN</p>
+      <h1 id="authTitle" class="auth-card__title">관리자 인증</h1>
+      <p id="authDesc" class="auth-card__desc">홈페이지 콘텐츠와 공개 항목을 관리합니다.</p>
+
+      <!-- First-time setup form -->
+      <form id="setupForm" class="hidden" autocomplete="off">
+        <div class="field" style="margin-bottom: 0.9rem;">
+          <label for="setupPassword">새 관리자 비밀번호 (8자 이상)</label>
+          <input id="setupPassword" class="input" type="password" minlength="8" maxlength="128" required />
+        </div>
+        <div class="field" style="margin-bottom: 1.15rem;">
+          <label for="setupPasswordConfirm">비밀번호 확인</label>
+          <input id="setupPasswordConfirm" class="input" type="password" minlength="8" maxlength="128" required />
+        </div>
+        <button type="submit" class="btn btn--primary" style="width: 100%;">비밀번호 설정 후 입장</button>
+        <p id="setupError" class="form-error" role="alert"></p>
+      </form>
+
+      <!-- Regular login form -->
+      <form id="loginForm" class="hidden" autocomplete="off">
+        <div class="field" style="margin-bottom: 1.15rem;">
+          <label for="loginPassword">관리자 비밀번호</label>
+          <input id="loginPassword" class="input" type="password" required />
+        </div>
+        <button type="submit" class="btn btn--primary" style="width: 100%;">로그인</button>
+        <p id="loginError" class="form-error" role="alert"></p>
+      </form>
+
+      <div style="margin-top: 1.2rem; text-align: center;">
+        <a href="/" class="btn btn--ghost btn--sm">← 홈페이지로 돌아가기</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Authenticated Admin Workspace -->
+  <div id="adminApp" class="hidden">
+    <header class="admin-header">
+      <div class="admin-container admin-header__inner">
+        <div class="admin-brand">
+          <span id="adminBrandName">i_gise</span>
+          <span class="admin-brand__tag">ADMIN</span>
+        </div>
+        <div class="admin-header__actions">
+          <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">홈페이지 보기 ↗</a>
+          <button id="logoutBtn" type="button" class="btn btn--ghost btn--sm">로그아웃</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="admin-tabs-bar">
+      <div class="admin-container admin-tabs" role="tablist">
+        <button type="button" class="admin-tab is-active" data-tab="works" role="tab" aria-selected="true">프로젝트 · 웹 서비스</button>
+        <button type="button" class="admin-tab" data-tab="contacts" role="tab" aria-selected="false">연락처 · 링크 템플릿</button>
+        <button type="button" class="admin-tab" data-tab="profile" role="tab" aria-selected="false">프로필 · 연출 설정</button>
+        <button type="button" class="admin-tab" data-tab="security" role="tab" aria-selected="false">보안</button>
+      </div>
+    </div>
+
+    <main class="admin-container admin-main">
+      <!-- TAB 1: Works & Services -->
+      <section id="panel-works" class="admin-panel is-active">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-head__title">프로젝트 · 웹 서비스 관리</h2>
+            <p class="panel-head__sub">공개 토글 한 번으로 igise.kro.kr 노출 여부를 즉시 바꿀 수 있습니다.</p>
+          </div>
+          <button id="addWorkBtn" type="button" class="btn btn--sky">+ 새 항목 추가</button>
+        </div>
+
+        <div id="worksFilterStrip" class="filter-strip">
+          <button type="button" class="filter-chip is-active" data-work-filter="all">전체</button>
+          <button type="button" class="filter-chip" data-work-filter="project">오픈소스</button>
+          <button type="button" class="filter-chip" data-work-filter="service">웹 서비스</button>
+          <button type="button" class="filter-chip" data-work-filter="visible">공개 중</button>
+          <button type="button" class="filter-chip" data-work-filter="hidden">비공개</button>
+        </div>
+
+        <div class="surface-box">
+          <div id="adminWorksList" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Contact Templates & Links -->
+      <section id="panel-contacts" class="admin-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-head__title">연락처 · 외부 링크 템플릿</h2>
+            <p class="panel-head__sub">원하는 플랫폼 템플릿을 선택해 링크나 연락처를 손쉽게 추가·숨김 처리하세요.</p>
+          </div>
+        </div>
+
+        <div class="surface-box">
+          <h3 style="margin: 0 0 0.85rem; font-size: 0.96rem;">1. 템플릿 선택 후 새 링크 추가</h3>
+          <div id="templateGrid" class="template-grid"></div>
+
+          <form id="contactForm" autocomplete="off">
+            <input type="hidden" id="contactEditId" value="" />
+            <input type="hidden" id="contactTemplateKey" value="github" />
+            <div class="form-grid">
+              <div class="field">
+                <label for="contactLabel">표시 라벨</label>
+                <input id="contactLabel" class="input" type="text" maxlength="80" placeholder="GitHub" required />
+              </div>
+              <div class="field">
+                <label for="contactDisplay">화면에 보일 텍스트</label>
+                <input id="contactDisplay" class="input" type="text" maxlength="120" placeholder="@Ksungwon09" />
+              </div>
+              <div class="field field--full">
+                <label for="contactValue">연결 URL 또는 연락처 값</label>
+                <input id="contactValue" class="input" type="text" maxlength="300" placeholder="https://github.com/Ksungwon09" required />
+                <span id="contactHelper" class="field__hint"></span>
+              </div>
+            </div>
+            <div class="form-actions">
+              <label class="toggle-wrap" style="margin-right: auto;">
+                <input id="contactVisible" type="checkbox" class="toggle-input" checked />
+                <span>홈페이지에 공개</span>
+              </label>
+              <button id="contactCancelEditBtn" type="button" class="btn btn--ghost hidden">편집 취소</button>
+              <button id="contactSubmitBtn" type="submit" class="btn btn--primary">링크 추가</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="surface-box">
+          <h3 style="margin: 0 0 0.85rem; font-size: 0.96rem;">2. 등록된 연락처 목록</h3>
+          <div id="adminContactsList" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Profile & Motion Settings -->
+      <section id="panel-profile" class="admin-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-head__title">프로필 · 연출 설정</h2>
+            <p class="panel-head__sub">홈페이지의 문구와 파도 오프닝·패럴랙스 모션을 관리합니다.</p>
+          </div>
+        </div>
+
+        <form id="profileForm">
+          <div class="surface-box">
+            <h3 style="margin: 0 0 1rem; font-size: 0.96rem;">기본 정보 & 히어로 문구</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="profDisplayName">표시 이름 / 닉네임</label>
+                <input id="profDisplayName" class="input" type="text" maxlength="80" required />
+              </div>
+              <div class="field">
+                <label for="profHandle">GitHub 핸들</label>
+                <input id="profHandle" class="input" type="text" maxlength="80" />
+              </div>
+              <div class="field">
+                <label for="profDomain">도메인 표기</label>
+                <input id="profDomain" class="input" type="text" maxlength="120" />
+              </div>
+              <div class="field">
+                <label for="profRole">역할 / 한줄 직함</label>
+                <input id="profRole" class="input" type="text" maxlength="120" />
+              </div>
+              <div class="field field--full">
+                <label for="profEyebrow">상단 영문 인덱스 문구</label>
+                <input id="profEyebrow" class="input" type="text" maxlength="120" />
+              </div>
+              <div class="field field--full">
+                <label for="profHeroTitle">히어로 메인 헤드라인 (줄바꿈으로 2줄 구성)</label>
+                <textarea id="profHeroTitle" class="textarea" rows="2" maxlength="240"></textarea>
+              </div>
+              <div class="field field--full">
+                <label for="profHeroSubtitle">히어로 서브 설명</label>
+                <textarea id="profHeroSubtitle" class="textarea" rows="2" maxlength="600"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-box">
+            <h3 style="margin: 0 0 1rem; font-size: 0.96rem;">소개 섹션 & 푸터</h3>
+            <div class="form-grid">
+              <div class="field field--full">
+                <label for="profAboutHeading">소개 소제목</label>
+                <input id="profAboutHeading" class="input" type="text" maxlength="180" />
+              </div>
+              <div class="field field--full">
+                <label for="profAboutBody">소개 본문 (빈 줄로 문단 구분)</label>
+                <textarea id="profAboutBody" class="textarea" rows="5" maxlength="3000"></textarea>
+              </div>
+              <div class="field field--full">
+                <label for="profAboutFocus">관심 분야 목록 (한 줄에 하나씩, "분야 — 설명" 형식)</label>
+                <textarea id="profAboutFocus" class="textarea" rows="4" maxlength="1200"></textarea>
+              </div>
+              <div class="field field--full">
+                <label for="profFooterNote">연락처 섹션 맺음말</label>
+                <input id="profFooterNote" class="input" type="text" maxlength="240" />
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-box">
+            <h3 style="margin: 0 0 0.5rem; font-size: 0.96rem;">애니메이션 · 연출 토글</h3>
+            <div class="motion-row">
+              <div>
+                <div class="motion-row__title">진입 파도 애니메이션 자동 재생</div>
+                <div class="motion-row__desc">페이지 진입 시 수채화 파도 커튼 연출을 자동으로 재생합니다.</div>
+              </div>
+              <input id="profWaveIntro" type="checkbox" class="toggle-input" />
+            </div>
+            <div class="motion-row">
+              <div>
+                <div class="motion-row__title">은은한 패럴랙스 및 물결 드리프트</div>
+                <div class="motion-row__desc">포인터 이동과 스크롤에 맞춰 일러스트 레이어가 잔잔하게 반응합니다.</div>
+              </div>
+              <input id="profParallax" type="checkbox" class="toggle-input" />
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn--primary">프로필 · 설정 저장</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 4: Security -->
+      <section id="panel-security" class="admin-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-head__title">관리자 비밀번호 변경</h2>
+            <p class="panel-head__sub">비밀번호를 변경하면 기존 세션 토큰 버전이 갱신되어 다른 기기에서 자동 로그아웃됩니다.</p>
+          </div>
+        </div>
+
+        <form id="passwordForm" class="surface-box" style="max-width: 480px;" autocomplete="off">
+          <div class="field" style="margin-bottom: 0.95rem;">
+            <label for="curPassword">현재 비밀번호</label>
+            <input id="curPassword" class="input" type="password" required />
+          </div>
+          <div class="field" style="margin-bottom: 0.95rem;">
+            <label for="newPassword">새 비밀번호 (8자 이상)</label>
+            <input id="newPassword" class="input" type="password" minlength="8" maxlength="128" required />
+          </div>
+          <div class="field" style="margin-bottom: 0.95rem;">
+            <label for="newPasswordConfirm">새 비밀번호 확인</label>
+            <input id="newPasswordConfirm" class="input" type="password" minlength="8" maxlength="128" required />
+          </div>
+          <div class="form-actions" style="margin-top: 1rem;">
+            <button type="submit" class="btn btn--primary">비밀번호 변경</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add / Edit Work or Service -->
+  <div id="workModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="workModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="workModalTitle" class="modal-title">새 항목 추가</h3>
+        <button id="closeWorkModalBtn" type="button" class="btn btn--ghost btn--sm">닫기</button>
+      </div>
+
+      <form id="workForm" autocomplete="off">
+        <input type="hidden" id="workId" value="" />
+        <div class="form-grid">
+          <div class="field">
+            <label for="workTitle">제목</label>
+            <input id="workTitle" class="input" type="text" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="workCategory">분류</label>
+            <select id="workCategory" class="select">
+              <option value="project">오픈소스 프로젝트</option>
+              <option value="service">운영 중인 웹 서비스</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="workYear">연도 표기</label>
+            <input id="workYear" class="input" type="text" maxlength="16" placeholder="2026" />
+          </div>
+          <div class="field">
+            <label for="workTags">기술 태그 (쉼표로 구분)</label>
+            <input id="workTags" class="input" type="text" maxlength="240" placeholder="TypeScript, Docker, MySQL" />
+          </div>
+          <div class="field field--full">
+            <label for="workSummary">한 줄 요약</label>
+            <input id="workSummary" class="input" type="text" maxlength="320" required />
+          </div>
+          <div class="field field--full">
+            <label for="workDescription">상세 메모 (펼쳐보기 내용, 선택)</label>
+            <textarea id="workDescription" class="textarea" rows="3" maxlength="2000"></textarea>
+          </div>
+          <div class="field">
+            <label for="workLiveUrl">라이브 서비스 URL (선택)</label>
+            <input id="workLiveUrl" class="input" type="url" maxlength="300" placeholder="https://route.igise.kro.kr" />
+          </div>
+          <div class="field">
+            <label for="workRepoUrl">GitHub 저장소 URL (선택)</label>
+            <input id="workRepoUrl" class="input" type="url" maxlength="300" placeholder="https://github.com/Ksungwon09/..." />
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <label class="toggle-wrap" style="margin-right: auto;">
+            <input id="workVisible" type="checkbox" class="toggle-input" checked />
+            <span>홈페이지에 공개</span>
+          </label>
+          <button id="cancelWorkModalBtn" type="button" class="btn btn--ghost">취소</button>
+          <button type="submit" class="btn btn--primary">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/js/admin.js" defer></script>
+</body>
+</html>

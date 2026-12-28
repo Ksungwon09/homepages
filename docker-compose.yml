@@ -1,0 +1,19 @@
+version: '2.4'
+
+services:
+  homepage:
+    container_name: homepage
+    image: homepage:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3005:3000"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
