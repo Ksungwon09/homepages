@@ -57,27 +57,28 @@
     </div>
   </section>
 
-  <!-- Studio App -->
+  <!-- Authenticated Studio App -->
   <div id="studioApp" class="hidden">
     <header class="studio-header">
       <div class="studio-container studio-header__inner">
-        <div style="display: flex; align-items: center; gap: 1.25rem;">
-          <div class="studio-brand">
-            <span id="studioBlogTitle">i_gise의 기록장</span>
-            <span class="studio-badge">STUDIO</span>
-          </div>
-          <nav class="studio-tabs" role="tablist">
-            <button type="button" class="studio-tab is-active" data-tab="posts">글 목록</button>
-            <button type="button" class="studio-tab" data-tab="editor">글쓰기 스튜디오</button>
-            <button type="button" class="studio-tab" data-tab="settings">댓글 · 설정</button>
-          </nav>
+        <div class="studio-brand">
+          <span id="studioBlogTitle" class="studio-brand__name">i_gise의 기록장</span>
+          <span class="studio-badge">STUDIO</span>
         </div>
-        <div style="display: flex; align-items: center; gap: 0.55rem;">
-          <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">블로그 보기 ↗</a>
+        <div class="studio-header__actions">
+          <a href="/" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">블로그 ↗</a>
           <button id="logoutBtn" type="button" class="btn btn--ghost btn--sm">로그아웃</button>
         </div>
       </div>
     </header>
+
+    <div class="studio-tabs-bar">
+      <nav class="studio-container studio-tabs" role="tablist" aria-label="스튜디오 메뉴">
+        <button type="button" class="studio-tab is-active" data-tab="posts" role="tab" aria-selected="true">글 목록</button>
+        <button type="button" class="studio-tab" data-tab="editor" role="tab" aria-selected="false">글쓰기 스튜디오</button>
+        <button type="button" class="studio-tab" data-tab="settings" role="tab" aria-selected="false">댓글 · 설정</button>
+      </nav>
+    </div>
 
     <main class="studio-container studio-main">
       <!-- TAB 1: Posts List -->
@@ -86,55 +87,67 @@
           <h2>발행된 글과 초안</h2>
           <button id="newPostBtn" type="button" class="btn btn--sky">+ 새 글 작성</button>
         </div>
+
+        <div class="posts-filter-bar">
+          <div id="postStatusFilters" class="filter-chips">
+            <button type="button" class="filter-chip is-active" data-status-filter="all">전체</button>
+            <button type="button" class="filter-chip" data-status-filter="published">공개</button>
+            <button type="button" class="filter-chip" data-status-filter="draft">초안</button>
+            <button type="button" class="filter-chip" data-status-filter="unlisted">링크 공유</button>
+          </div>
+          <input id="adminPostSearch" class="input" type="search" placeholder="제목·태그 검색…" style="max-width: 240px;" />
+        </div>
+
         <div class="surface">
           <div id="adminPostsList"></div>
         </div>
       </section>
 
-      <!-- TAB 2: Split-Pane Rich Markdown+ Studio -->
+      <!-- TAB 2: Dual-Mode Writing Studio -->
       <section id="panel-editor" class="studio-panel">
         <div class="panel-top">
           <h2 id="editorHeading">새 글 작성</h2>
           <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
-            <div style="display: inline-flex; gap: 0.25rem;">
-              <button type="button" class="btn btn--ghost btn--sm" data-view-mode="split">분할</button>
-              <button type="button" class="btn btn--ghost btn--sm" data-view-mode="edit">편집</button>
-              <button type="button" class="btn btn--ghost btn--sm" data-view-mode="preview">미리보기</button>
+            <div class="mode-switcher" role="group" aria-label="작성 모드 전환">
+              <button type="button" id="modeVisualBtn" data-editor-mode="visual" class="is-active">간편 작성</button>
+              <button type="button" id="modeMarkdownBtn" data-editor-mode="markdown">마크다운</button>
             </div>
-            <button id="savePostBtn" type="button" class="btn btn--primary">저장 · 발행 (Ctrl+S)</button>
+            <button id="fullPreviewBtn" type="button" class="btn btn--ghost btn--sm">미리보기</button>
           </div>
         </div>
 
-        <div class="surface" style="margin-bottom: 1rem;">
-          <input type="hidden" id="editPostId" value="" />
+        <input type="hidden" id="editPostId" value="" />
+
+        <!-- Always-visible Title + Status + Save bar -->
+        <div class="editor-title-bar">
+          <input id="editTitle" class="input title-input-lg" type="text" maxlength="220" placeholder="글 제목을 입력하세요" aria-label="글 제목" />
+          <select id="editStatus" class="select" aria-label="공개 상태">
+            <option value="published">공개 발행</option>
+            <option value="draft">초안 (비공개)</option>
+            <option value="unlisted">링크 공유 전용</option>
+          </select>
+          <button id="savePostBtn" type="button" class="btn btn--primary">저장 · 발행</button>
+        </div>
+
+        <!-- Collapsible Metadata Drawer (auto-collapsed on phones) -->
+        <details id="metaDrawer" class="meta-drawer" open>
+          <summary>글 정보 · 카테고리 · 태그 · 시리즈 · 커버 이미지</summary>
           <div class="editor-meta-grid">
-            <div class="field col-2">
-              <label for="editTitle">제목</label>
-              <input id="editTitle" class="input" type="text" maxlength="220" placeholder="글 제목을 입력하세요" />
-            </div>
             <div class="field col-2">
               <label for="editSubtitle">부제목 (선택)</label>
               <input id="editSubtitle" class="input" type="text" maxlength="320" placeholder="글 아래에 표시될 짧은 설명" />
             </div>
             <div class="field">
-              <label for="editSlug">URL 슬러그 (비우면 자동 생성)</label>
-              <input id="editSlug" class="input" type="text" maxlength="140" placeholder="my-awesome-note" />
+              <label for="editSlug">URL 슬러그 (비우면 자동)</label>
+              <input id="editSlug" class="input" type="text" maxlength="140" placeholder="my-note" />
             </div>
             <div class="field">
               <label for="editCategory">카테고리</label>
-              <input id="editCategory" class="input" type="text" maxlength="60" placeholder="노트, 수학, AI, 인프라..." />
+              <input id="editCategory" class="input" type="text" maxlength="60" placeholder="노트, 수학, AI..." />
             </div>
-            <div class="field">
+            <div class="field col-2">
               <label for="editTags">태그 (쉼표로 구분)</label>
               <input id="editTags" class="input" type="text" maxlength="320" placeholder="Lean, PyTorch, Docker" />
-            </div>
-            <div class="field">
-              <label for="editStatus">공개 상태</label>
-              <select id="editStatus" class="select">
-                <option value="published">공개 발행 (Published)</option>
-                <option value="draft">초안 비공개 (Draft)</option>
-                <option value="unlisted">링크 공유 전용 (Unlisted)</option>
-              </select>
             </div>
             <div class="field">
               <label for="editSeriesName">연재 시리즈명 (선택)</label>
@@ -145,78 +158,136 @@
               <input id="editSeriesOrder" class="input" type="number" min="0" value="0" />
             </div>
             <div class="field col-2">
-              <label for="editCoverUrl">커버 이미지 URL (선택 · 아래 버튼으로 업로드 가능)</label>
+              <label for="editCoverUrl">커버 이미지 (선택)</label>
               <div style="display: flex; gap: 0.45rem;">
                 <input id="editCoverUrl" class="input" type="text" maxlength="320" placeholder="/uploads/... 또는 https://..." />
-                <button id="uploadCoverBtn" type="button" class="btn btn--ghost btn--sm" style="white-space: nowrap;">커버 업로드</button>
+                <button id="uploadCoverBtn" type="button" class="btn btn--ghost btn--sm">업로드</button>
                 <input id="coverFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" />
               </div>
             </div>
             <div class="field col-2">
-              <label for="editExcerpt">요약문 (비우면 본문 앞부분 자동 추출)</label>
-              <input id="editExcerpt" class="input" type="text" maxlength="480" placeholder="목록 및 공유 카드에 노출될 요약" />
+              <label for="editExcerpt">요약문 (비우면 자동 추출)</label>
+              <input id="editExcerpt" class="input" type="text" maxlength="480" placeholder="목록 및 공유 카드에 표시될 요약" />
             </div>
-            <div class="field" style="justify-content: flex-end;">
+            <div class="field col-4">
               <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
                 <input id="editPinned" type="checkbox" />
-                <span>상단 고정 (Pinned)</span>
+                <span>블로그 최상단 고정 (Pinned)</span>
               </label>
             </div>
           </div>
-        </div>
+        </details>
 
-        <!-- Rich Formatting Toolbar -->
-        <div id="editorToolbar" class="toolbar" role="toolbar" aria-label="서식 삽입 도구">
-          <button type="button" class="tool-btn" data-insert="h2">H2</button>
-          <button type="button" class="tool-btn" data-insert="h3">H3</button>
-          <button type="button" class="tool-btn" data-insert="bold"><strong>B</strong></button>
-          <button type="button" class="tool-btn" data-insert="italic"><em>I</em></button>
-          <button type="button" class="tool-btn" data-insert="mark">==형광펜==</button>
-          <button type="button" class="tool-btn" data-insert="kbd">[[Kbd]]</button>
-          <span class="tool-sep"></span>
-          <button type="button" class="tool-btn" data-insert="code">코드 블록</button>
-          <button type="button" class="tool-btn" data-insert="math">수식 $$</button>
-          <button type="button" class="tool-btn" data-insert="theorem">정리</button>
-          <button type="button" class="tool-btn" data-insert="proof">증명</button>
-          <button type="button" class="tool-btn" data-insert="mermaid">Mermaid</button>
-          <span class="tool-sep"></span>
-          <button type="button" class="tool-btn" data-insert="callout">콜아웃</button>
-          <button type="button" class="tool-btn" data-insert="tabs">멀티 탭</button>
-          <button type="button" class="tool-btn" data-insert="details">접기</button>
-          <button type="button" class="tool-btn" data-insert="table">표</button>
-          <button type="button" class="tool-btn" data-insert="card">링크 카드</button>
-          <button type="button" class="tool-btn" data-insert="youtube">YouTube</button>
-          <button type="button" class="tool-btn" data-insert="footnote">각주</button>
-          <span class="tool-sep"></span>
-          <button id="uploadInlineImgBtn" type="button" class="tool-btn" style="color: var(--sky-deep); font-weight: 600;">+ 이미지 업로드</button>
-          <input id="inlineFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" />
-        </div>
-
-        <div id="splitWorkspace" class="split-workspace" data-mode="split">
-          <div class="editor-pane">
-            <textarea
-              id="editContent"
-              class="editor-textarea"
-              placeholder="Markdown + KaTeX + Mermaid + 콜아웃 + 멀티 탭으로 자유롭게 작성하세요.&#10;이미지를 에디터에 드래그하거나 Ctrl+V로 붙여넣으면 자동 업로드됩니다."
-            ></textarea>
+        <!-- MODE A: Human-Friendly Visual Block Editor (간편 작성 모드) -->
+        <div id="visualModeWrap">
+          <div id="visualToolbar" class="visual-toolbar" role="toolbar" aria-label="글 서식 도구">
+            <select id="visualSizeSelect" class="select vtool-select" aria-label="글자 크기 조절">
+              <option value="md">글자 크기: 보통</option>
+              <option value="sm">작게</option>
+              <option value="lg">크게</option>
+              <option value="xl">아주 크게</option>
+            </select>
+            <button type="button" class="vtool-btn" data-vcmd="bold" title="굵게"><strong>B</strong></button>
+            <button type="button" class="vtool-btn" data-vcmd="italic" title="기울임"><em>I</em></button>
+            <button type="button" class="vtool-btn" data-vcmd="underline" title="밑줄"><u>U</u></button>
+            <button type="button" class="vtool-btn" data-vcmd="strikeThrough" title="취소선"><s>S</s></button>
+            <button type="button" class="vtool-btn" data-vcmd="mark" title="형광펜 강조">형광펜</button>
+            <button type="button" class="vtool-btn" data-vcmd="code" title="인라인 코드">코드</button>
+            <button type="button" class="vtool-btn" data-vcmd="link" title="텍스트에 링크 연결">링크</button>
+            <span class="tool-sep"></span>
+            <div class="color-dots" role="group" aria-label="글자 색상">
+              <button type="button" class="color-dot" data-vcolor="default" style="background:#16263e;" title="기본 잉크"></button>
+              <button type="button" class="color-dot" data-vcolor="sky" style="background:#1672bf;" title="하늘색"></button>
+              <button type="button" class="color-dot" data-vcolor="meadow" style="background:#5e8f48;" title="풀빛"></button>
+              <button type="button" class="color-dot" data-vcolor="sun" style="background:#c28516;" title="햇살 앰버"></button>
+              <button type="button" class="color-dot" data-vcolor="coral" style="background:#c64550;" title="코랄 레드"></button>
+              <button type="button" class="color-dot" data-vcolor="muted" style="background:#7a8fa8;" title="연한 회색"></button>
+            </div>
+            <span class="tool-sep"></span>
+            <button type="button" class="vtool-btn" data-valign="left" title="왼쪽 정렬">좌</button>
+            <button type="button" class="vtool-btn" data-valign="center" title="가운데 정렬">중</button>
+            <button type="button" class="vtool-btn" data-valign="right" title="오른쪽 정렬">우</button>
           </div>
-          <div class="preview-pane">
-            <div id="livePreview" class="prose"></div>
+
+          <div id="visualBlocksRoot" class="visual-blocks"></div>
+
+          <div class="add-block-bar">
+            <div class="add-block-bar__title">ADD BLOCK · 클릭해서 본문에 추가 (인라인 수식은 문단 안에 $수식$으로 바로 입력)</div>
+            <div id="addBlockChips" class="add-block-chips">
+              <button type="button" class="add-chip" data-add-block="paragraph">+ 글 문단</button>
+              <button type="button" class="add-chip" data-add-block="heading">+ 제목</button>
+              <button type="button" class="add-chip add-chip--accent" data-add-block="table">+ 표 만들기</button>
+              <button type="button" class="add-chip add-chip--accent" data-add-block="image">+ 이미지</button>
+              <button type="button" class="add-chip add-chip--accent" data-add-block="code">+ 코드 박스</button>
+              <button type="button" class="add-chip add-chip--accent" data-add-block="html">+ HTML (작동)</button>
+              <button type="button" class="add-chip" data-add-block="card">+ 링크 카드</button>
+              <button type="button" class="add-chip" data-add-block="callout">+ 콜아웃</button>
+              <button type="button" class="add-chip" data-add-block="details">+ 접기</button>
+              <button type="button" class="add-chip" data-add-block="divider">+ 구분선</button>
+              <button type="button" class="add-chip" data-add-block="math">+ LaTeX 수식</button>
+              <button type="button" class="add-chip" data-add-block="markdown">+ 마크다운/다이어그램</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE B: Markdown Source Mode (마크다운 모드) -->
+        <div id="markdownModeWrap" class="hidden">
+          <div style="display:flex;justify-content:flex-end;gap:0.35rem;margin-bottom:0.5rem;">
+            <button type="button" class="btn btn--ghost btn--sm" data-view-mode="split">분할</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-view-mode="edit">편집</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-view-mode="preview">미리보기</button>
+          </div>
+
+          <div id="editorToolbar" class="toolbar" role="toolbar" aria-label="마크다운 서식 도구">
+            <button type="button" class="tool-btn" data-insert="h2">H2</button>
+            <button type="button" class="tool-btn" data-insert="h3">H3</button>
+            <button type="button" class="tool-btn" data-insert="bold"><strong>B</strong></button>
+            <button type="button" class="tool-btn" data-insert="italic"><em>I</em></button>
+            <button type="button" class="tool-btn" data-insert="sizeLg">크게</button>
+            <button type="button" class="tool-btn" data-insert="mark">형광펜</button>
+            <button type="button" class="tool-btn" data-insert="kbd">Kbd</button>
+            <span class="tool-sep"></span>
+            <button type="button" class="tool-btn" data-insert="code">코드 박스</button>
+            <button type="button" class="tool-btn" data-insert="html" style="color: var(--sky-deep); font-weight: 600;">HTML (작동)</button>
+            <button type="button" class="tool-btn" data-insert="math">LaTeX $$</button>
+            <button type="button" class="tool-btn" data-insert="mermaid">Mermaid</button>
+            <span class="tool-sep"></span>
+            <button type="button" class="tool-btn" data-insert="callout">콜아웃</button>
+            <button type="button" class="tool-btn" data-insert="tabs">멀티 탭</button>
+            <button type="button" class="tool-btn" data-insert="details">접기</button>
+            <button type="button" class="tool-btn" data-insert="table">표</button>
+            <button type="button" class="tool-btn" data-insert="card">링크 카드</button>
+            <button type="button" class="tool-btn" data-insert="youtube">YouTube</button>
+            <button type="button" class="tool-btn" data-insert="footnote">각주</button>
+            <span class="tool-sep"></span>
+            <button id="uploadInlineImgBtn" type="button" class="tool-btn" style="color: var(--sky-deep); font-weight: 600;">+ 이미지 업로드</button>
+            <input id="inlineFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" class="hidden" />
+          </div>
+
+          <div id="splitWorkspace" class="split-workspace" data-mode="split">
+            <div class="editor-pane">
+              <textarea
+                id="editContent"
+                class="editor-textarea"
+                placeholder="Markdown + KaTeX + Mermaid + :::html(작동 HTML)을 자유롭게 작성하세요.&#10;이미지를 드래그하거나 Ctrl+V로 붙여넣으면 자동 업로드됩니다."
+              ></textarea>
+            </div>
+            <div class="preview-pane">
+              <div id="livePreview" class="prose"></div>
+            </div>
           </div>
         </div>
 
         <div class="editor-statusbar">
           <span id="editorStats">0자 · 약 1분 읽기</span>
-          <span id="autosaveHint">드래그 앤 드롭 또는 Ctrl+V로 이미지 업로드 지원</span>
+          <span id="autosaveHint">Ctrl+S 저장 · 이미지 붙여넣기(Ctrl+V) 지원</span>
         </div>
       </section>
 
       <!-- TAB 3: Comments Moderation & Blog Settings -->
       <section id="panel-settings" class="studio-panel">
         <div class="surface">
-          <div class="panel-top">
-            <h2>블로그 기본 설정</h2>
-          </div>
+          <div class="panel-top"><h2>블로그 기본 설정</h2></div>
           <form id="settingsForm">
             <div class="settings-grid">
               <div class="field">
@@ -253,16 +324,12 @@
         </div>
 
         <div class="surface">
-          <div class="panel-top">
-            <h2>최근 댓글 관리</h2>
-          </div>
+          <div class="panel-top"><h2>최근 댓글 관리</h2></div>
           <div id="adminCommentsList"></div>
         </div>
 
         <div class="surface" style="max-width: 500px;">
-          <div class="panel-top">
-            <h2>관리자 비밀번호 변경</h2>
-          </div>
+          <div class="panel-top"><h2>관리자 비밀번호 변경</h2></div>
           <form id="passwordForm" autocomplete="off">
             <div class="field" style="margin-bottom: 0.8rem;">
               <label for="curPw">현재 비밀번호</label>
@@ -283,6 +350,19 @@
     </main>
   </div>
 
+  <!-- Full-Article Preview Modal (usable from Visual Mode & Mobile) -->
+  <div id="previewModal" class="preview-modal" role="dialog" aria-modal="true" aria-label="글 전체 미리보기">
+    <div class="preview-modal__dialog">
+      <div class="preview-modal__head">
+        <strong id="previewModalTitle">미리보기</strong>
+        <button id="closePreviewModalBtn" type="button" class="btn btn--ghost btn--sm">닫기</button>
+      </div>
+      <div class="preview-modal__body">
+        <div id="previewModalProse" class="prose"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/marked@14.1.3/marked.min.js" defer></script>
@@ -291,6 +371,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.0/dist/mermaid.min.js" defer></script>
   <script src="/js/renderer.js" defer></script>
+  <script src="/js/visual-editor.js" defer></script>
   <script src="/js/admin.js" defer></script>
 </body>
 </html>

@@ -993,4 +993,16 @@
   .comment-form__row {
     grid-template-columns: 1fr;
   }
+
+  .comment-input,
+  .comment-textarea,
+  .cmd-input {
+    font-size: 16px;
+  }
+
+  .cat-btn,
+  .clap-btn,
+  .comment-submit {
+    min-height: 40px;
+  }
 }

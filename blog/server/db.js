@@ -134,7 +134,33 @@ flowchart LR
 
 ---
 
-## 6. 링크 카드 & 각주
+## 6. 작동하는 HTML 위젯 & 글자 크기·색상
+
+본문 중간에 <span class="fs-lg tc-sky">크기를 키우거나 하늘빛으로 강조한 문장</span>, <u>밑줄 강조</u>, <span class="tc-meadow">풀빛 메모</span>를 간편 작성 모드에서 바로 넣을 수 있고, 실제 JavaScript가 동작하는 안전한 샌드박스 HTML 블록도 삽입할 수 있습니다:
+
+:::html title="인터랙티브 카운터 데모 (실제 작동)"
+<style>
+  .demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .demo-btn { background: #2591e6; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .demo-btn:hover { background: #1672bf; }
+  .demo-out { font-size: 15px; font-weight: 600; color: #16263e; }
+</style>
+<div class="demo">
+  <span class="demo-out" id="msg">버튼을 눌러 본문 안의 HTML/JS 작동을 확인해 보세요: 0회</span>
+  <button class="demo-btn" id="btn" type="button">바람 불어넣기 +1</button>
+</div>
+<script>
+  let n = 0;
+  document.getElementById('btn').addEventListener('click', () => {
+    n += 1;
+    document.getElementById('msg').textContent = '실제 HTML/JS 위젯이 본문 안에서 정상 작동합니다! (' + n + '회 클릭)';
+  });
+</script>
+:::
+
+---
+
+## 7. 링크 카드 & 각주
 
 :::card https://igise.kro.kr | i_gise — 개인 홈페이지 | 미유사 수채화 감성과 파도 진입 연출이 담긴 igise.kro.kr 메인 작업실
 

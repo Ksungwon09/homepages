@@ -99,7 +99,7 @@
     return displayMode ? `<pre class="math-display">${escapeHtml(expr)}</pre>` : `<code>${escapeHtml(expr)}</code>`;
   }
 
-  function preprocessCustomSyntax(markdown, placeholders) {
+  function preprocessCustomSyntax(markdown, placeholders, htmlWidgets) {
     let text = String(markdown || '').replace(/\r\n/g, '\n');
 
     const stash = (html) => {
@@ -107,6 +107,17 @@
       placeholders.push(html);
       return token;
     };
+
+    // 0. Extract working HTML sandbox blocks FIRST so inner HTML/CSS/JS is untouched
+    text = text.replace(/^:::html([^\n]*)\n([\s\S]*?)^:::[ \t]*$/gm, (_m, opts, rawHtml) => {
+      const optStr = String(opts || '').trim();
+      const titleMatch = optStr.match(/title="([^"]+)"|title='([^']+)'/);
+      const title = titleMatch ? titleMatch[1] || titleMatch[2] : '';
+      const frameless = /\bframeless\b/i.test(optStr);
+      const idx = htmlWidgets.length;
+      htmlWidgets.push({ idx, title, frameless, rawHtml: rawHtml.trim() });
+      return `\n\n${stash(`<div class="rich-html-slot" data-html-idx="${idx}"></div>`)}\n\n`;
+    });
 
     // 1. Extract fenced code blocks (supports title="filename.py")
     text = text.replace(/^```([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm, (_m, info, code) => {
@@ -174,11 +185,16 @@
       )}\n\n`;
     });
 
-    // 7. Custom container blocks: :::tabs, :::details, :::theorem, :::proof
+    // 7. Custom container blocks: :::tabs, :::details, :::theorem, :::proof, :::align
     const renderSubMd = (sub) => {
       const html = global.marked ? global.marked.parse(sub, { gfm: true, breaks: true }) : escapeHtml(sub);
       return html;
     };
+
+    text = text.replace(/^:::align\s+(left|center|right)\s*\n([\s\S]*?)^:::[ \t]*$/gim, (_m, dir, body) => {
+      const d = dir.toLowerCase();
+      return `\n\n${stash(`<div class="rich-align rich-align--${d}">${renderSubMd(body.trim())}</div>`)}\n\n`;
+    });
 
     text = text.replace(/^:::tabs\s*\n([\s\S]*?)^:::[ \t]*$/gm, (_m, body) => {
       const sections = [];
@@ -323,18 +339,29 @@
       wrap.appendChild(tbl);
     });
 
-    // Convert standalone images into captioned clickable figures
+    // Convert standalone images into captioned clickable figures (supports ![caption|w=50%](url))
     container.querySelectorAll('p > img:only-child').forEach((img) => {
       const p = img.parentElement;
       if (!p || p.textContent.trim().length > 0) return;
       const fig = document.createElement('figure');
       fig.className = 'rich-figure';
-      img.setAttribute('loading', 'lazy');
-      img.setAttribute('data-lightbox', '1');
-      fig.appendChild(img.cloneNode(true));
-      if (img.alt) {
+      const clone = img.cloneNode(true);
+      clone.setAttribute('loading', 'lazy');
+      clone.setAttribute('data-lightbox', '1');
+
+      let caption = clone.alt || '';
+      const widthMatch = caption.match(/\|w=(\d{2,3}%|\d{2,3}px)\s*$/i);
+      if (widthMatch) {
+        const val = widthMatch[1];
+        caption = caption.slice(0, widthMatch.index).trim();
+        clone.alt = caption;
+        clone.style.maxWidth = val;
+      }
+
+      fig.appendChild(clone);
+      if (caption) {
         const cap = document.createElement('figcaption');
-        cap.textContent = img.alt;
+        cap.textContent = caption;
         fig.appendChild(cap);
       }
       p.replaceWith(fig);
@@ -360,9 +387,111 @@
     return toc;
   }
 
+  let htmlWidgetSeq = 0;
+  let htmlMessageBound = false;
+
+  function ensureHtmlResizeListener() {
+    if (htmlMessageBound) return;
+    htmlMessageBound = true;
+    window.addEventListener('message', (e) => {
+      const data = e.data;
+      if (!data || data.type !== 'igise-html-height' || !data.id) return;
+      const frame = document.querySelector(`iframe.rich-html-frame[data-widget-id="${CSS.escape(String(data.id))}"]`);
+      if (!frame) return;
+      const h = Math.max(48, Math.min(2400, Math.ceil(Number(data.height) || 120)));
+      frame.style.height = `${h}px`;
+    });
+  }
+
+  function buildSandboxedSrcdoc(rawHtml, widgetId) {
+    const cs = getComputedStyle(document.documentElement);
+    const paper = cs.getPropertyValue('--paper-pure').trim() || '#ffffff';
+    const ink = cs.getPropertyValue('--ink').trim() || '#16263e';
+    const sky = cs.getPropertyValue('--sky').trim() || '#2591e6';
+    const rule = cs.getPropertyValue('--rule').trim() || 'rgba(22,38,62,0.12)';
+    const safeId = JSON.stringify(widgetId);
+
+    return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  :root { --paper: ${paper}; --ink: ${ink}; --sky: ${sky}; --rule: ${rule}; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 15px; line-height: 1.6;
+    overflow-x: auto;
+  }
+  .igise-widget-root { padding: 14px 16px; }
+</style>
+</head>
+<body>
+<div class="igise-widget-root" id="root">${rawHtml}</div>
+<script>
+(function(){
+  var id = ${safeId};
+  function send(){
+    var h = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+    parent.postMessage({ type: 'igise-html-height', id: id, height: h }, '*');
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(send).observe(document.body);
+  }
+  window.addEventListener('load', send);
+  setTimeout(send, 60);
+  setTimeout(send, 260);
+})();
+</script>
+</body>
+</html>`;
+  }
+
+  function mountHtmlWidgets(container, htmlWidgets) {
+    if (!htmlWidgets || htmlWidgets.length === 0) return;
+    ensureHtmlResizeListener();
+
+    container.querySelectorAll('.rich-html-slot[data-html-idx]').forEach((slot) => {
+      const idx = Number(slot.dataset.htmlIdx);
+      const spec = htmlWidgets[idx];
+      if (!spec) return;
+
+      const widgetId = `w-${++htmlWidgetSeq}`;
+      const wrap = document.createElement('div');
+      wrap.className = spec.frameless ? 'rich-html-widget rich-html-widget--frameless' : 'rich-html-widget';
+
+      if (!spec.frameless) {
+        const head = document.createElement('div');
+        head.className = 'rich-html-widget__head';
+        head.innerHTML = `<span class="rich-html-widget__title">${escapeHtml(
+          spec.title || 'Interactive HTML'
+        )}</span><span class="rich-html-widget__badge">LIVE HTML</span>`;
+        wrap.appendChild(head);
+      }
+
+      const iframe = document.createElement('iframe');
+      iframe.className = 'rich-html-frame';
+      iframe.setAttribute('data-widget-id', widgetId);
+      iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+      iframe.setAttribute('referrerpolicy', 'no-referrer');
+      iframe.setAttribute('title', spec.title || 'Embedded interactive HTML');
+      iframe.setAttribute('loading', 'lazy');
+      iframe.srcdoc = buildSandboxedSrcdoc(spec.rawHtml, widgetId);
+      wrap.appendChild(iframe);
+
+      slot.replaceWith(wrap);
+    });
+  }
+
   function renderMarkdownInto(container, markdown) {
     const placeholders = [];
-    const { text, footnotes } = preprocessCustomSyntax(markdown, placeholders);
+    const htmlWidgets = [];
+    const { text, footnotes } = preprocessCustomSyntax(markdown, placeholders, htmlWidgets);
     const parsed = global.marked ? global.marked.parse(text, { gfm: true, breaks: true }) : escapeHtml(text);
     let restored = restorePlaceholders(parsed, placeholders);
 
@@ -378,23 +507,26 @@
       restored += `<section class="rich-footnotes" aria-label="각주"><div class="rich-footnotes__title">Footnotes</div><ol>${fnItems}</ol></section>`;
     }
 
-    // XSS sanitize while preserving KaTeX, Mermaid, Details, Tabs, and privacy-enhanced YouTube embeds
+    // XSS sanitize while preserving KaTeX, Mermaid, Details, Tabs, safe spans/underline, and html-slot placeholders
     if (global.DOMPurify) {
       restored = global.DOMPurify.sanitize(restored, {
-        ADD_TAGS: ['iframe', 'details', 'summary', 'mark', 'kbd', 'math', 'semantics', 'mrow', 'mi', 'mo', 'mn', 'msup', 'msub', 'mfrac', 'msqrt', 'mstyle', 'mtext', 'annotation'],
-        ADD_ATTR: ['target', 'rel', 'allow', 'allowfullscreen', 'loading', 'data-copy-code', 'data-tab-group', 'data-tab-idx', 'data-tab-panel', 'data-lightbox', 'aria-label', 'aria-hidden', 'role', 'xmlns', 'encoding'],
+        ADD_TAGS: ['iframe', 'details', 'summary', 'mark', 'kbd', 'u', 'math', 'semantics', 'mrow', 'mi', 'mo', 'mn', 'msup', 'msub', 'mfrac', 'msqrt', 'mstyle', 'mtext', 'annotation'],
+        ADD_ATTR: ['target', 'rel', 'allow', 'allowfullscreen', 'loading', 'data-copy-code', 'data-tab-group', 'data-tab-idx', 'data-tab-panel', 'data-lightbox', 'data-html-idx', 'aria-label', 'aria-hidden', 'role', 'xmlns', 'encoding'],
       });
     }
 
     container.innerHTML = restored;
 
-    // Strip any iframe not pointing to youtube-nocookie.com as defense-in-depth
+    // Strip any iframe not pointing to youtube-nocookie.com BEFORE mounting trusted admin :::html widgets
     container.querySelectorAll('iframe').forEach((frame) => {
       const src = frame.getAttribute('src') || '';
       if (!/^https:\/\/www\.youtube-nocookie\.com\/embed\/[a-zA-Z0-9_-]{11}$/.test(src)) {
         frame.remove();
       }
     });
+
+    // Mount sandboxed working HTML widgets (isolated opaque origin, auto-resizing)
+    mountHtmlWidgets(container, htmlWidgets);
 
     const toc = transformCalloutsAndEnhancements(container);
 

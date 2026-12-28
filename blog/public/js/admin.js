@@ -7,9 +7,15 @@
     settings: null,
     posts: [],
     comments: [],
+    editorMode: 'visual', // 'visual' (간편 작성) | 'markdown' (마크다운 원본)
+    statusFilter: 'all',
+    searchQuery: '',
+    dirty: false,
     previewTimer: null,
     toastTimer: null,
   };
+
+  let visualEditor = null;
 
   const els = {
     authGate: document.getElementById('authGate'),
@@ -26,9 +32,13 @@
     studioBlogTitle: document.getElementById('studioBlogTitle'),
     logoutBtn: document.getElementById('logoutBtn'),
     newPostBtn: document.getElementById('newPostBtn'),
+    postStatusFilters: document.getElementById('postStatusFilters'),
+    adminPostSearch: document.getElementById('adminPostSearch'),
     adminPostsList: document.getElementById('adminPostsList'),
     editorHeading: document.getElementById('editorHeading'),
     savePostBtn: document.getElementById('savePostBtn'),
+    fullPreviewBtn: document.getElementById('fullPreviewBtn'),
+    metaDrawer: document.getElementById('metaDrawer'),
     editPostId: document.getElementById('editPostId'),
     editTitle: document.getElementById('editTitle'),
     editSubtitle: document.getElementById('editSubtitle'),
@@ -45,11 +55,21 @@
     coverFileInput: document.getElementById('coverFileInput'),
     uploadInlineImgBtn: document.getElementById('uploadInlineImgBtn'),
     inlineFileInput: document.getElementById('inlineFileInput'),
+    visualModeWrap: document.getElementById('visualModeWrap'),
+    markdownModeWrap: document.getElementById('markdownModeWrap'),
+    visualToolbar: document.getElementById('visualToolbar'),
+    visualSizeSelect: document.getElementById('visualSizeSelect'),
+    visualBlocksRoot: document.getElementById('visualBlocksRoot'),
+    addBlockChips: document.getElementById('addBlockChips'),
     editorToolbar: document.getElementById('editorToolbar'),
     splitWorkspace: document.getElementById('splitWorkspace'),
     editContent: document.getElementById('editContent'),
     livePreview: document.getElementById('livePreview'),
     editorStats: document.getElementById('editorStats'),
+    previewModal: document.getElementById('previewModal'),
+    previewModalTitle: document.getElementById('previewModalTitle'),
+    previewModalProse: document.getElementById('previewModalProse'),
+    closePreviewModalBtn: document.getElementById('closePreviewModalBtn'),
     settingsForm: document.getElementById('settingsForm'),
     setBlogTitle: document.getElementById('setBlogTitle'),
     setAuthorName: document.getElementById('setAuthorName'),
@@ -88,9 +108,78 @@
     return data;
   }
 
+  async function uploadImageFile(file) {
+    const fd = new FormData();
+    fd.append('image', file);
+    showToast('이미지 업로드 중…');
+    const res = await fetch('/api/admin/upload', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '업로드 실패');
+    return data.url;
+  }
+
   function switchTab(name) {
-    document.querySelectorAll('.studio-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.tab === name));
+    document.querySelectorAll('.studio-tab').forEach((t) => {
+      const active = t.dataset.tab === name;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', String(active));
+    });
     document.querySelectorAll('.studio-panel').forEach((p) => p.classList.toggle('is-active', p.id === `panel-${name}`));
+    if (name === 'editor') syncMetaDrawerForViewport();
+  }
+
+  function updateStats(md) {
+    const text = String(md || '');
+    const chars = text.length;
+    const mins = Math.max(
+      1,
+      Math.ceil((text.match(/[가-힣]/g) || []).length / 420 + (text.match(/[a-zA-Z0-9]+/g) || []).length / 200)
+    );
+    els.editorStats.textContent = `${chars.toLocaleString()}자 · 약 ${mins}분 읽기`;
+    if (!els.editPostId.value) {
+      localStorage.setItem(DRAFT_STORAGE_KEY, text);
+    }
+  }
+
+  function getCurrentMarkdown() {
+    if (state.editorMode === 'visual' && visualEditor) {
+      return visualEditor.toMarkdown();
+    }
+    return els.editContent.value;
+  }
+
+  function setEditorMode(mode) {
+    if (mode === state.editorMode) return;
+    if (mode === 'markdown') {
+      // Sync visual blocks -> markdown source
+      if (visualEditor) {
+        els.editContent.value = visualEditor.toMarkdown();
+      }
+      state.editorMode = 'markdown';
+      els.visualModeWrap.classList.add('hidden');
+      els.markdownModeWrap.classList.remove('hidden');
+      // Default to single edit pane on narrow screens so mobile stays spacious
+      if (window.innerWidth <= 768) {
+        els.splitWorkspace.setAttribute('data-mode', 'edit');
+      }
+      updateLivePreview();
+    } else {
+      // Sync markdown source -> visual blocks
+      state.editorMode = 'visual';
+      els.markdownModeWrap.classList.add('hidden');
+      els.visualModeWrap.classList.remove('hidden');
+      if (visualEditor) {
+        visualEditor.loadFromMarkdown(els.editContent.value);
+      }
+    }
+
+    document.querySelectorAll('[data-editor-mode]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.editorMode === state.editorMode);
+    });
   }
 
   /* ========================================================================
@@ -137,31 +226,46 @@
   }
 
   /* ========================================================================
-     Posts List
+     Posts List (with status filter & instant search)
      ======================================================================== */
   function renderPostsList() {
-    if (state.posts.length === 0) {
-      els.adminPostsList.innerHTML = '<p style="text-align:center;color:var(--ink-3);padding:1.5rem 0;">아직 작성된 글이 없습니다.</p>';
+    let list = state.posts;
+    if (state.statusFilter !== 'all') {
+      list = list.filter((p) => p.status === state.statusFilter);
+    }
+    if (state.searchQuery) {
+      const q = state.searchQuery.toLowerCase();
+      list = list.filter(
+        (p) =>
+          (p.title || '').toLowerCase().includes(q) ||
+          (p.tags || '').toLowerCase().includes(q) ||
+          (p.category || '').toLowerCase().includes(q)
+      );
+    }
+
+    if (list.length === 0) {
+      els.adminPostsList.innerHTML =
+        '<p style="text-align:center;color:var(--ink-3);padding:1.5rem 0;">표시할 글이 없습니다.</p>';
       return;
     }
 
-    els.adminPostsList.innerHTML = state.posts
+    els.adminPostsList.innerHTML = list
       .map((p) => {
         const statusLabel = p.status === 'published' ? '공개' : p.status === 'draft' ? '초안' : '링크 공유';
         const statusCls = p.status === 'published' ? '' : `status-pill--${p.status}`;
         return `
           <div class="admin-post-row" data-post-id="${p.id}">
             <div style="min-width:0;flex:1;">
-              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.2rem;">
-                <strong style="font-size:0.98rem;">${esc(p.title)}</strong>
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.2rem;">
+                <strong style="font-size:0.97rem;word-break:keep-all;">${esc(p.title)}</strong>
                 <span class="status-pill ${statusCls}">${statusLabel}</span>
                 ${p.is_pinned ? '<span class="status-pill">PINNED</span>' : ''}
               </div>
-              <div style="font-family:var(--font-mono);font-size:0.75rem;color:var(--ink-3);">
+              <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                 /post/${esc(p.slug)} · ${esc(p.category)} · 조회 ${p.views || 0} · 공감 ${p.likes || 0}
               </div>
             </div>
-            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
               <a href="/post/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener noreferrer" class="btn btn--ghost btn--sm">보기 ↗</a>
               <button type="button" class="btn btn--ghost btn--sm" data-edit-post>편집</button>
               <button type="button" class="btn btn--danger btn--sm" data-delete-post>삭제</button>
@@ -170,6 +274,14 @@
         `;
       })
       .join('');
+  }
+
+  function syncMetaDrawerForViewport() {
+    if (window.innerWidth <= 768) {
+      els.metaDrawer.removeAttribute('open');
+    } else {
+      els.metaDrawer.setAttribute('open', '');
+    }
   }
 
   function startNewPost() {
@@ -187,9 +299,13 @@
     els.editExcerpt.value = '';
     els.editPinned.checked = false;
 
-    const savedDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
-    els.editContent.value = savedDraft || '';
+    const savedDraft = localStorage.getItem(DRAFT_STORAGE_KEY) || '';
+    els.editContent.value = savedDraft;
+    visualEditor.loadFromMarkdown(savedDraft);
     updateLivePreview();
+    updateStats(savedDraft);
+    state.dirty = false;
+    syncMetaDrawerForViewport();
     switchTab('editor');
     els.editTitle.focus();
   }
@@ -210,8 +326,14 @@
       els.editCoverUrl.value = post.cover_url || '';
       els.editExcerpt.value = post.excerpt || '';
       els.editPinned.checked = Boolean(post.is_pinned);
-      els.editContent.value = post.content_md || '';
+
+      const md = post.content_md || '';
+      els.editContent.value = md;
+      visualEditor.loadFromMarkdown(md);
       updateLivePreview();
+      updateStats(md);
+      state.dirty = false;
+      syncMetaDrawerForViewport();
       switchTab('editor');
     } catch (err) {
       showToast(err.message, true);
@@ -219,18 +341,12 @@
   }
 
   /* ========================================================================
-     Live Preview, Formatting Snippets & Image Upload
+     Markdown Mode Live Preview & Snippets
      ======================================================================== */
   function updateLivePreview() {
     const md = els.editContent.value;
     window.BlogRenderer.renderMarkdownInto(els.livePreview, md || '*미리보기가 여기에 실시간으로 표시됩니다.*');
-    const chars = md.length;
-    const mins = Math.max(1, Math.ceil((md.match(/[가-힣]/g) || []).length / 420 + (md.match(/[a-zA-Z0-9]+/g) || []).length / 200));
-    els.editorStats.textContent = `${chars.toLocaleString()}자 · 약 ${mins}분 읽기`;
-
-    if (!els.editPostId.value) {
-      localStorage.setItem(DRAFT_STORAGE_KEY, md);
-    }
+    updateStats(md);
   }
 
   function insertAtCursor(snippet, wrapPrefix = '', wrapSuffix = '') {
@@ -238,13 +354,10 @@
     const start = ta.selectionStart;
     const end = ta.selectionEnd;
     const selected = ta.value.slice(start, end);
-
-    let replacement = snippet;
-    if (wrapPrefix || wrapSuffix) {
-      replacement = `${wrapPrefix}${selected || snippet}${wrapSuffix}`;
-    }
+    const replacement = wrapPrefix || wrapSuffix ? `${wrapPrefix}${selected || snippet}${wrapSuffix}` : snippet;
     ta.setRangeText(replacement, start, end, 'end');
     ta.focus();
+    state.dirty = true;
     updateLivePreview();
   }
 
@@ -253,12 +366,15 @@
     h3: () => insertAtCursor('\n### 소제목\n'),
     bold: () => insertAtCursor('강조 텍스트', '**', '**'),
     italic: () => insertAtCursor('기울임', '*', '*'),
+    sizeLg: () => insertAtCursor('큰 글씨', '<span class="fs-lg">', '</span>'),
     mark: () => insertAtCursor('핵심 문장', '==', '=='),
     kbd: () => insertAtCursor('Ctrl', '[[', ']]'),
     code: () => insertAtCursor('\n```python title="example.py"\nprint("hello igise")\n```\n'),
+    html: () =>
+      insertAtCursor(
+        '\n:::html title="인터랙티브 위젯"\n<div style="display:flex;gap:10px;align-items:center;">\n  <strong id="v">0</strong>\n  <button onclick="document.getElementById(\'v\').textContent=Number(document.getElementById(\'v\').textContent)+1" style="background:#2591e6;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;">+1</button>\n</div>\n:::\n'
+      ),
     math: () => insertAtCursor('\n$$\n\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n'),
-    theorem: () => insertAtCursor('\n:::theorem 정리 제목\n여기에 정리 내용을 작성하세요.\n:::\n'),
-    proof: () => insertAtCursor('\n:::proof\n여기에 증명 과정을 작성하세요. $\\blacksquare$\n:::\n'),
     mermaid: () =>
       insertAtCursor('\n```mermaid\nflowchart LR\n    A["시작"] --> B["처리"] --> C["완료"]\n```\n'),
     callout: () => insertAtCursor('\n> [!TIP] 팁 제목\n> 여기에 강조할 안내 문구를 작성하세요.\n'),
@@ -273,22 +389,11 @@
     footnote: () => insertAtCursor('[^1]\n\n[^1]: 각주 설명을 여기에 적으세요.'),
   };
 
-  async function uploadImageFile(file) {
-    const fd = new FormData();
-    fd.append('image', file);
-    showToast('이미지 업로드 중…');
-    const res = await fetch('/api/admin/upload', {
-      method: 'POST',
-      credentials: 'same-origin',
-      body: fd,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || '업로드 실패');
-    return data.url;
-  }
-
   async function saveCurrentPost() {
     const id = els.editPostId.value;
+    const contentMd = getCurrentMarkdown();
+    els.editContent.value = contentMd;
+
     const payload = {
       title: els.editTitle.value.trim(),
       subtitle: els.editSubtitle.value.trim(),
@@ -301,7 +406,7 @@
       cover_url: els.editCoverUrl.value.trim(),
       excerpt: els.editExcerpt.value.trim(),
       is_pinned: els.editPinned.checked,
-      content_md: els.editContent.value,
+      content_md: contentMd,
     };
     if (!payload.title) {
       showToast('제목을 입력해 주세요.', true);
@@ -322,6 +427,7 @@
         localStorage.removeItem(DRAFT_STORAGE_KEY);
         showToast('새 글이 발행되었습니다.');
       }
+      state.dirty = false;
       await loadStudioState();
     } catch (err) {
       showToast(err.message, true);
@@ -358,7 +464,7 @@
               <span style="color:var(--ink-3);margin-left:0.4rem;">on ${esc(c.post_title)}</span>
               ${c.is_hidden ? '<span class="status-pill status-pill--draft" style="margin-left:0.4rem;">숨김</span>' : ''}
             </div>
-            <div style="font-size:0.88rem;color:var(--ink-2);">${esc(c.content)}</div>
+            <div style="font-size:0.88rem;color:var(--ink-2);word-break:break-word;">${esc(c.content)}</div>
           </div>
           <div style="display:flex;gap:0.4rem;">
             <button type="button" class="btn btn--ghost btn--sm" data-toggle-hide-comment="${c.is_hidden ? '0' : '1'}">${
@@ -373,11 +479,25 @@
   }
 
   /* ========================================================================
-     Events
+     Bind Events
      ======================================================================== */
   function bindEvents() {
     window.BlogRenderer.bindProseInteractions(els.livePreview);
+    window.BlogRenderer.bindProseInteractions(els.previewModalProse);
 
+    visualEditor = window.BlogVisualEditor.createVisualEditor({
+      rootEl: els.visualBlocksRoot,
+      onChange: (md) => {
+        els.editContent.value = md;
+        state.dirty = true;
+        updateStats(md);
+      },
+      onUploadImage: uploadImageFile,
+      onShowToast: showToast,
+    });
+    visualEditor.loadFromMarkdown('');
+
+    // Auth forms
     els.setupForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       els.setupError.textContent = '';
@@ -413,13 +533,80 @@
       showToast('로그아웃되었습니다.');
     });
 
+    // Studio tabs
     document.querySelectorAll('.studio-tab').forEach((t) => {
       t.addEventListener('click', () => switchTab(t.dataset.tab));
+    });
+
+    // Posts filter & search
+    els.postStatusFilters.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-status-filter]');
+      if (!chip) return;
+      state.statusFilter = chip.dataset.statusFilter;
+      els.postStatusFilters.querySelectorAll('.filter-chip').forEach((c) => c.classList.toggle('is-active', c === chip));
+      renderPostsList();
+    });
+
+    els.adminPostSearch.addEventListener('input', () => {
+      state.searchQuery = els.adminPostSearch.value.trim();
+      renderPostsList();
     });
 
     els.newPostBtn.addEventListener('click', startNewPost);
     els.savePostBtn.addEventListener('click', saveCurrentPost);
 
+    // Editor Mode Switcher (간편 작성 / 마크다운)
+    document.querySelectorAll('[data-editor-mode]').forEach((b) => {
+      b.addEventListener('click', () => setEditorMode(b.dataset.editorMode));
+    });
+
+    // Full Preview Modal
+    els.fullPreviewBtn.addEventListener('click', () => {
+      const md = getCurrentMarkdown();
+      els.previewModalTitle.textContent = els.editTitle.value.trim() || '글 미리보기';
+      window.BlogRenderer.renderMarkdownInto(els.previewModalProse, md || '*작성된 본문이 아직 없습니다.*');
+      els.previewModal.classList.add('is-open');
+    });
+
+    els.closePreviewModalBtn.addEventListener('click', () => els.previewModal.classList.remove('is-open'));
+    els.previewModal.addEventListener('click', (e) => {
+      if (e.target === els.previewModal) els.previewModal.classList.remove('is-open');
+    });
+
+    // Visual mode rich formatting toolbar (use mousedown preventDefault so text selection stays intact!)
+    els.visualToolbar.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) e.preventDefault();
+    });
+
+    els.visualToolbar.addEventListener('click', (e) => {
+      const cmdBtn = e.target.closest('[data-vcmd]');
+      if (cmdBtn) {
+        visualEditor.applyInlineCommand(cmdBtn.dataset.vcmd);
+        return;
+      }
+      const colorBtn = e.target.closest('[data-vcolor]');
+      if (colorBtn) {
+        visualEditor.applyInlineCommand('color', colorBtn.dataset.vcolor);
+        return;
+      }
+      const alignBtn = e.target.closest('[data-valign]');
+      if (alignBtn) {
+        visualEditor.applyInlineCommand('align', alignBtn.dataset.valign);
+      }
+    });
+
+    els.visualSizeSelect.addEventListener('change', () => {
+      visualEditor.applyInlineCommand('size', els.visualSizeSelect.value);
+      els.visualSizeSelect.value = 'md';
+    });
+
+    els.addBlockChips.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-add-block]');
+      if (!btn) return;
+      visualEditor.addBlock(btn.dataset.addBlock);
+    });
+
+    // Markdown split/edit/preview toggle
     document.querySelectorAll('[data-view-mode]').forEach((b) => {
       b.addEventListener('click', () => {
         els.splitWorkspace.setAttribute('data-mode', b.dataset.viewMode);
@@ -452,12 +639,13 @@
     });
 
     els.editContent.addEventListener('input', () => {
+      state.dirty = true;
       clearTimeout(state.previewTimer);
       state.previewTimer = setTimeout(updateLivePreview, 180);
     });
 
-    // Ctrl+S / Cmd+S to save while editing
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') els.previewModal.classList.remove('is-open');
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         if (document.getElementById('panel-editor').classList.contains('is-active')) {
           e.preventDefault();
@@ -466,7 +654,14 @@
       }
     });
 
-    // Image upload buttons (cover & inline)
+    window.addEventListener('beforeunload', (e) => {
+      if (state.dirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    // Cover & inline image uploads
     els.uploadCoverBtn.addEventListener('click', () => els.coverFileInput.click());
     els.coverFileInput.addEventListener('change', async () => {
       const file = els.coverFileInput.files?.[0];
@@ -497,7 +692,6 @@
       }
     });
 
-    // Drag & Drop + Clipboard Paste image upload directly in editor
     els.editContent.addEventListener('dragover', (e) => {
       e.preventDefault();
       els.editContent.classList.add('is-dragover');
@@ -597,5 +791,6 @@
   }
 
   bindEvents();
+  syncMetaDrawerForViewport();
   checkAuth();
 })();

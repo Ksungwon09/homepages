@@ -652,6 +652,39 @@ body.admin-body {
 }
 
 @media (max-width: 720px) {
+  .admin-container {
+    width: min(100% - 1.5rem, 1020px);
+  }
+
+  .admin-header__inner {
+    height: auto;
+    min-height: 3.6rem;
+    padding: 0.4rem 0;
+  }
+
+  .surface-box {
+    padding: 1rem;
+  }
+
+  .input,
+  .textarea,
+  .select {
+    font-size: 16px;
+  }
+
+  .btn {
+    min-height: 40px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 34px;
+  }
+
+  .template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .form-grid {
     grid-template-columns: 1fr;
   }
@@ -663,5 +696,13 @@ body.admin-body {
 
   .item-row__order {
     flex-direction: row;
+  }
+
+  .item-row__controls {
+    justify-content: flex-start;
+  }
+
+  .modal-dialog {
+    padding: 1.15rem;
   }
 }

@@ -143,6 +143,74 @@
   border-radius: 2px;
 }
 
+.prose u {
+  text-decoration-color: var(--sky);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Text Size & Curated Miyoushe Ink Color Utilities */
+.prose .fs-sm { font-size: 0.86em; }
+.prose .fs-lg { font-size: 1.22em; line-height: 1.6; }
+.prose .fs-xl { font-size: 1.46em; line-height: 1.48; font-weight: 600; }
+
+.prose .tc-sky { color: var(--sky-deep); }
+.prose .tc-meadow { color: var(--meadow); }
+.prose .tc-sun { color: var(--warn); }
+.prose .tc-coral { color: var(--danger); }
+.prose .tc-muted { color: var(--ink-3); }
+
+/* Text Alignment Container */
+.rich-align--left { text-align: left; }
+.rich-align--center { text-align: center; }
+.rich-align--right { text-align: right; }
+
+/* Working Sandboxed HTML Widget */
+.rich-html-widget {
+  margin: 1.75rem 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--paper-pure);
+}
+
+.rich-html-widget--frameless {
+  border: 0;
+  background: transparent;
+}
+
+.rich-html-widget__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  background: var(--paper-tint);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+.rich-html-widget__title {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.rich-html-widget__badge {
+  color: var(--sky-deep);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+}
+
+.rich-html-frame {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  height: 140px;
+  border: 0;
+  background: transparent;
+}
+
 .rich-kbd {
   display: inline-block;
   font-family: var(--font-mono);
